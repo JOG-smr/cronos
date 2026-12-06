@@ -52,7 +52,7 @@ Autoposponer si nadie la para,Alarma,should,yes,partial,Código nativo escrito; 
 Todo lo básico gratis sin muros de pago ni límites de uso,Negocio,should,no,yes,fixes.md #1 (muro de pago ~181 reseñas); falta escribirlo en la ficha
 Sin anuncios ni ventanas pidiendo reseña,General,should,no,yes,fixes.md #2 (anuncios 92 reseñas)
 Comprobador de alarma (permisos + prueba con la app cerrada),Alarma,should,no,no,fixes.md #3 (alarma no suena ~31 reseñas)
-Avisos 3-2-1 y de fin de intervalo en secuencias (con voz opcional),Secuencias,should,no,no,fixes.md #4 (sonidos y avisos 132 reseñas)
+Avisos 3-2-1 y voz en secuencias también con la app cerrada,Secuencias,should,no,partial,3-2-1 solo con la app abierta; fixes.md #4 (sonidos y avisos 132 reseñas)
 Widgets de próxima alarma y reloj,General,should,no,no,fixes.md #5 (widgets 69 reseñas)
 Compartir e importar secuencias por enlace o texto,Secuencias,could,no,no,fixes.md #6 (27 reseñas)
 Estadísticas por cronómetro (día/semana/mes) — candidata a Pro,Cronómetro,could,no,no,fixes.md #7 (38 reseñas)

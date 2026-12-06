@@ -66,7 +66,7 @@ Cronos ya tiene a su favor: multicronómetros sin límite, secuencias de interva
 | 1 | **Compromiso escrito «gratis de verdad»**: todo lo básico gratis para siempre (cronómetros, temporizadores, alarmas, secuencias, exportar). Nada de muros tras X usos. El precio concreto, en `/replica-launch`. | S | replica-launch | Muro de pago ≈181 · 4 fuentes |
 | 2 | **Sin anuncios y sin pedir reseña con ventanas**; como mucho una línea discreta en Ajustes. | S | replica-build | Anuncios 92 · 3 fuentes; ventanas 5 (fino) |
 | 3 | **Comprobador de alarma**: pantalla que revisa permisos (alarmas exactas, notificaciones, pantalla completa, optimización de batería, volumen de alarma) y hace una prueba de 10 s con la app cerrada. Y probarlo en un móvil real. | M | replica-build + replica-test | Alarma no suena 25+~6 · 4 fuentes |
-| 4 | **Avisos en secuencias**: pitidos 3-2-1 antes de cada cambio, aviso de fin de intervalo, y opción de voz («descanso», «último»). | S/M | replica-build | Sonidos y avisos 132 · 4 fuentes |
+| 4 | **Avisos en secuencias con la app cerrada**: los pitidos 3-2-1 ya existen con la app abierta; falta que suenen también en segundo plano (nativo) y una opción de voz («descanso», «último»). | M | replica-build | Sonidos y avisos 132 · 4 fuentes |
 | 5 | **Widgets de próxima alarma y de reloj** (con segundos opcional). | M | replica-build | Widgets 69 · 4 fuentes (parte es Apple Watch) |
 | 6 | **Compartir/importar secuencias** con un enlace o texto copiable. | M | replica-build | Compartir/importar 27 · 3 fuentes |
 | 7 | **Estadísticas** de tiempo por cronómetro (día/semana/mes). Candidata a extra **Pro de pago único**, junto con temas. | M | replica-build | Estadísticas 38 · 3 fuentes |
