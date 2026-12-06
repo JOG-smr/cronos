@@ -1266,7 +1266,7 @@ const effAt=a=>a.on?(a.snz||a.at||null):null;
 const canSnooze=a=>!!(a.sn&&a.sn.on)&&(!a.sn.max||(a.snoozeN||0)<a.sn.max);
 function arm(a){a.snz=null;a.snoozeN=0;if(a.on){a.at=nextAt(a,Date.now());if(!a.at)a.on=false}else a.at=null}
 function fireAl(a,ts){
-  const wasSnz=!!a.snz;a.snz=null;if(!wasSnz)a.snoozeN=0;
+  const wasSnz=!!a.snz;a.snz=null;if(!wasSnz)a.snoozeN=0;a.firedAt=ts;
   if(a.days&&a.days.length){a.at=nextAt(a,ts+1000);if(a.skip&&a.skip<=ts)a.skip=0}else{a.on=false;a.at=null}
 }
 function snoozeAl(a,ts){a.on=true;a.snoozeN=(a.snoozeN||0)+1;a.snz=ts+((a.sn&&a.sn.min)||5)*60000}
@@ -1489,7 +1489,11 @@ async function doSync(){
       items.push({key:'t:'+t.id,kind:'t',id:t.id,name:t.name,color:t.color,running:!!t.end,end:t.end||0,left:leftOf(t),dur:t.dur,rep:!!t.rep,sound:t.sound||''})});
     S.seq.forEach(g=>{if(!g.end&&g.left==null)return;
       items.push({key:'g:'+g.id,kind:'g',id:g.id,name:g.name,color:g.color,running:!!g.end,end:g.end||0,left:seqLeft(g),si:g.si||0,ri:g.ri||0,rounds:g.rounds||0,steps:g.steps.map(s=>({name:s.name,dur:s.dur})),sound:g.sound||''})});
-    S.alarms.forEach(a=>{const e=effAt(a);if(!e)return;
+    S.alarms.forEach(a=>{const e=effAt(a);
+      /* una alarma de una sola vez que acaba de sonar se sigue mandando (terminada) para que «Posponer» funcione */
+      if(!e&&a.firedAt&&now-a.firedAt<15*60000){items.push({key:'a:'+a.id,kind:'a',id:a.id,name:a.name||'Alarma',color:a.color||AL_COLOR,running:false,done:true,end:0,h:a.h,m:a.m,days:[],
+        label:hmTxt(a.h,a.m),sound:a.sound||'',vib:a.vib!==false,snoozeOn:!!(a.sn&&a.sn.on),snoozeMin:(a.sn&&a.sn.min)||5,snoozeMax:a.sn?a.sn.max:3,snoozeN:a.snoozeN||0,snoozed:false});return}
+      if(!e)return;
       items.push({key:'a:'+a.id,kind:'a',id:a.id,name:a.name||'Alarma',color:a.color||AL_COLOR,running:true,end:e,h:a.h,m:a.m,days:a.days||[],skip:a.skip||0,
         label:hmTxt(a.h,a.m),sound:a.sound||'',vib:a.vib!==false,snoozeOn:!!(a.sn&&a.sn.on),snoozeMin:(a.sn&&a.sn.min)||5,snoozeMax:a.sn?a.sn.max:3,snoozeN:a.snoozeN||0,snoozed:!!a.snz})});
     await CN.sync({items,settings:nativeSettings(),t:now});
