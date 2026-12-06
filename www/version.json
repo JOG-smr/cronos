@@ -1,12 +1,10 @@
 {
-  "version": "2.1",
+  "version": "2.2",
   "fecha": "2026-12-06",
   "novedades": [
-    "Nueva pestaña Alarma: despertador con días de la semana o fecha concreta, nombre, sonido, vibración y posponer configurable",
-    "Las alarmas suenan con la app cerrada, en la pantalla de bloqueo y tras reiniciar el móvil",
-    "Saltar solo la próxima alarma sin desactivarla",
-    "Nueva pestaña Reloj mundial: ciudades con su hora, diferencia horaria y conversor de hora",
-    "Centésimas de segundo en el cronómetro (opcional) y copiar las vueltas",
-    "La hora sigue el formato de 12 o 24 horas del móvil"
+    "Temporizador rápido: elige horas, minutos y segundos con las ruedas y pulsa Iniciar",
+    "Pestañas abajo, al alcance del pulgar, con iconos",
+    "Volumen y subida progresiva propios para cada alarma",
+    "Las alarmas de una sola vez desactivadas ya no dicen «Mañana»"
   ]
 }

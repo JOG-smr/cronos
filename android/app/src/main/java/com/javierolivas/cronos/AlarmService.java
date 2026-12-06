@@ -38,6 +38,8 @@ public class AlarmService extends Service {
             .putExtra("label", it.optString("label"))
             .putExtra("snooze", "a".equals(it.optString("kind")) && Engine.canSnooze(it))
             .putExtra("snoozeMin", it.optInt("snoozeMin", 5));
+        if (it.has("vol")) i.putExtra("vol", it.optInt("vol", 100));
+        if (it.has("cresc")) i.putExtra("cresc", it.optBoolean("cresc"));
         try {
             c.startForegroundService(i);
         } catch (Exception e) {
@@ -91,6 +93,8 @@ public class AlarmService extends Service {
             // El despertador siempre suena; la vibración la decide cada alarma.
             snd = true;
             vib = intent.getBooleanExtra("vib", true);
+            if (intent.hasExtra("vol")) vol = intent.getIntExtra("vol", vol);
+            if (intent.hasExtra("cresc")) cresc = intent.getBooleanExtra("cresc", cresc);
         }
 
         if (full) {
