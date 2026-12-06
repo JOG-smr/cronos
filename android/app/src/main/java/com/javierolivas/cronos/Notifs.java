@@ -126,6 +126,7 @@ final class Notifs {
     private static String summaryLine(JSONObject it, long now) {
         String kind = it.optString("kind");
         boolean running = it.optBoolean("running");
+        if ("a".equals(kind)) return "pospuesta hasta las " + Fmt.hhmm(it.optLong("end"));
         if ("c".equals(kind)) return running ? "en marcha" : "en pausa " + Fmt.clock(it.optLong("elapsed"));
         long left = running ? it.optLong("end") - now : it.optLong("left");
         String base = "g".equals(kind) ? Engine.stepName(it) + " " : "";
@@ -147,7 +148,12 @@ final class Notifs {
             .setCategory("stopwatch")
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(c));
-        if ("c".equals(kind)) {
+        if ("a".equals(kind)) {
+            b.setCategory(Notification.CATEGORY_ALARM)
+                .setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setWhen(it.optLong("end"))
+                .setContentText("Alarma de las " + it.optString("label") + " pospuesta · suena a las " + Fmt.hhmm(it.optLong("end")));
+            b.addAction(button(c, "Descartar", action(c, key, "dismiss")));
+        } else if ("c".equals(kind)) {
             if (running) {
                 b.setUsesChronometer(true).setShowWhen(true).setWhen(it.optLong("start")).setContentText("Cronómetro");
             } else {
@@ -175,11 +181,12 @@ final class Notifs {
     }
 
     /** Notificación de la alarma sonando (con pantalla completa sobre el bloqueo). */
-    static Notification alarm(Context c, String key, String kind, String name, String color, String msg) {
+    static Notification alarm(Context c, String key, String kind, String name, String color, String msg, boolean snooze, int snoozeMin) {
         Intent full = new Intent(c, AlarmActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra("key", key).putExtra("kind", kind).putExtra("name", name)
-            .putExtra("color", color).putExtra("msg", msg);
+            .putExtra("color", color).putExtra("msg", msg)
+            .putExtra("snooze", snooze).putExtra("snoozeMin", snoozeMin);
         PendingIntent fullPi = PendingIntent.getActivity(c, 11, full, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = new Notification.Builder(c, CH_ALARM)
             .setSmallIcon(R.drawable.ic_stat_cronos)
@@ -190,9 +197,14 @@ final class Notifs {
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setFullScreenIntent(fullPi, true)
-            .setContentIntent(fullPi)
-            .addAction(button(c, "Parar", AlarmService.stopIntent(c)));
-        if ("t".equals(kind)) b.addAction(button(c, "+1 min", action(c, key, "snooze")));
+            .setContentIntent(fullPi);
+        if ("a".equals(kind)) {
+            b.addAction(button(c, "Descartar", action(c, key, "dismiss")));
+            if (snooze) b.addAction(button(c, "Posponer " + snoozeMin + " min", action(c, key, "snooze")));
+        } else {
+            b.addAction(button(c, "Parar", AlarmService.stopIntent(c)));
+            if ("t".equals(kind)) b.addAction(button(c, "+1 min", action(c, key, "snooze")));
+        }
         return b.build();
     }
 

@@ -23,7 +23,12 @@ public class AlarmReceiver extends BroadcastReceiver {
             if (it != null && it.optBoolean("running") && it.optLong("end") > 0 && it.optLong("end") <= now + 2000) {
                 try {
                     String kind = it.optString("kind");
-                    if ("t".equals(kind)) {
+                    if ("a".equals(kind)) {
+                        Engine.fireAlarm(it, now);
+                        Engine.queue(c, key, "fired", now);
+                        msg = it.optString("label");
+                        mode = "full";
+                    } else if ("t".equals(kind)) {
                         long dur = Math.max(1000, it.optLong("dur"));
                         if (it.optBoolean("rep")) {
                             long end = it.optLong("end");

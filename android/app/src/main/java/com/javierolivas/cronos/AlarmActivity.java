@@ -51,6 +51,18 @@ public class AlarmActivity extends Activity {
         root.setGravity(Gravity.CENTER);
         root.setPadding(dp(28), dp(28), dp(28), dp(28));
         root.setBackgroundColor(color);
+        boolean isAlarm = "a".equals(kind);
+
+        if (isAlarm) {
+            TextView clock = new TextView(this);
+            clock.setText(msg != null ? msg : "");
+            clock.setTextColor(Color.WHITE);
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 84);
+            clock.setTypeface(Typeface.DEFAULT_BOLD);
+            clock.setGravity(Gravity.CENTER);
+            root.addView(clock);
+            msg = new java.text.SimpleDateFormat("EEEE, d 'de' MMMM", new java.util.Locale("es", "ES")).format(new java.util.Date());
+        }
 
         TextView title = new TextView(this);
         title.setText(name != null ? name : "Cronos");
@@ -68,12 +80,24 @@ public class AlarmActivity extends Activity {
         text.setPadding(0, dp(10), 0, dp(40));
         root.addView(text);
 
-        Button stop = pill("Parar", Color.WHITE, 0xFF141414);
+        Button stop = pill(isAlarm ? "Descartar" : "Parar", Color.WHITE, 0xFF141414);
         stop.setOnClickListener(v -> {
+            if (isAlarm && key != null) ActionReceiver.handle(getApplicationContext(), key, "dismiss");
             AlarmService.stop(this);
             finish();
         });
         root.addView(stop, new LinearLayout.LayoutParams(dp(240), dp(64)));
+
+        if (isAlarm && key != null && getIntent().getBooleanExtra("snooze", false)) {
+            Button snooze = pill("Posponer " + getIntent().getIntExtra("snoozeMin", 5) + " min", 0x33FFFFFF, Color.WHITE);
+            snooze.setOnClickListener(v -> {
+                ActionReceiver.handle(getApplicationContext(), key, "snooze");
+                finish();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(240), dp(56));
+            lp.topMargin = dp(14);
+            root.addView(snooze, lp);
+        }
 
         if ("t".equals(kind) && key != null) {
             Button snooze = pill("+1 min", 0x33FFFFFF, Color.WHITE);

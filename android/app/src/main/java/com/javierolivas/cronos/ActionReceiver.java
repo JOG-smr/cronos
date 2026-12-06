@@ -27,15 +27,11 @@ public class ActionReceiver extends BroadcastReceiver {
                 try {
                     Engine.applyAction(it, act, now);
                     Store.saveState(c, st);
-                    JSONObject a = new JSONObject();
-                    a.put("key", key);
-                    a.put("act", act);
-                    a.put("ts", now);
-                    Store.queue(c, a);
+                    Engine.queue(c, key, act, now);
                 } catch (JSONException ignored) {}
             }
         }
-        if ("snooze".equals(act)) AlarmService.stop(c);
+        if ("snooze".equals(act) || "dismiss".equals(act)) AlarmService.stop(c);
         Engine.refresh(c);
         CronosPlugin.emit();
     }

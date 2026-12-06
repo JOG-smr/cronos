@@ -22,6 +22,8 @@ public class AlarmService extends Service {
     private MediaPlayer player;
     private boolean ringing;
     private Runnable crescendo;
+    private String curKey, curKind;
+    private boolean curSnooze;
 
     static void start(Context c, JSONObject it, String mode, String msg) {
         Intent i = new Intent(c, AlarmService.class).setAction(START)
@@ -31,7 +33,11 @@ public class AlarmService extends Service {
             .putExtra("color", it.optString("color"))
             .putExtra("sound", it.optString("sound"))
             .putExtra("mode", mode)
-            .putExtra("msg", msg);
+            .putExtra("msg", msg)
+            .putExtra("vib", it.optBoolean("vib", true))
+            .putExtra("label", it.optString("label"))
+            .putExtra("snooze", "a".equals(it.optString("kind")) && Engine.canSnooze(it))
+            .putExtra("snoozeMin", it.optInt("snoozeMin", 5));
         try {
             c.startForegroundService(i);
         } catch (Exception e) {
@@ -78,17 +84,28 @@ public class AlarmService extends Service {
         String color = intent.getStringExtra("color");
         String msg = intent.getStringExtra("msg");
         boolean full = "full".equals(intent.getStringExtra("mode"));
+        boolean isAlarm = "a".equals(kind);
+        boolean snooze = intent.getBooleanExtra("snooze", false);
+        int snoozeMin = intent.getIntExtra("snoozeMin", 5);
+        if (isAlarm) {
+            // El despertador siempre suena; la vibración la decide cada alarma.
+            snd = true;
+            vib = intent.getBooleanExtra("vib", true);
+        }
 
         if (full) {
-            Notification n = Notifs.alarm(this, key, kind, name, color, msg);
+            Notification n = Notifs.alarm(this, key, kind, name, color, msg, snooze, snoozeMin);
             foreground(Notifs.ALARM_ID, n);
+            curKey = key;
+            curKind = kind;
+            curSnooze = snooze;
             stopSound();
             ringing = true;
             if (snd) startSound(sound, vol, cresc);
             if (vib) Sound.vibrate(this, vibPct, true);
             handler.removeCallbacksAndMessages(null);
             if (cresc && player != null) handler.post(crescendo);
-            handler.postDelayed(this::finishAlarm, ringMin * 60000L);
+            handler.postDelayed(this::timeUp, ringMin * 60000L);
         } else {
             Notification n = Notifs.step(this, name, color, msg);
             if (!ringing) foreground(Notifs.STEP_ID, n);
@@ -141,6 +158,14 @@ public class AlarmService extends Service {
         Sound.release(player);
         player = null;
         Sound.stopVibration(this);
+    }
+
+    /** Nadie la ha parado: un despertador se pospone solo (si se puede); lo demás se calla. */
+    private void timeUp() {
+        if ("a".equals(curKind) && curSnooze && curKey != null) {
+            ActionReceiver.handle(getApplicationContext(), curKey, "snooze");
+        }
+        finishAlarm();
     }
 
     private void finishAlarm() {

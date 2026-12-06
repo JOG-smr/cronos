@@ -1,0 +1,51 @@
+feature,area,priority,original,clone,notes
+Lista de alarmas con interruptor de activar/desactivar,Alarma,must,yes,yes,
+Crear alarma con selector de hora,Alarma,must,yes,yes,
+Repetir por días de la semana,Alarma,must,yes,yes,
+Alarma para una fecha concreta,Alarma,should,yes,yes,
+Nombre (etiqueta) de la alarma,Alarma,must,yes,yes,
+Sonido de alarma por alarma (tono del móvil),Alarma,must,yes,yes,Solo en la app de Android
+Vibración activable por alarma,Alarma,should,yes,yes,
+Posponer con intervalo y nº de repeticiones configurables,Alarma,must,yes,yes,
+Suena con la app cerrada y tras reiniciar,Alarma,must,yes,partial,Código nativo escrito; falta probarlo en un móvil real
+Pantalla completa sobre el bloqueo con Descartar y Posponer,Alarma,must,yes,partial,Código nativo escrito; falta probarlo en un móvil real
+Cabecera con tiempo hasta la próxima alarma,Alarma,should,yes,yes,
+Aviso al crear: suena dentro de X h Y min,Alarma,should,yes,yes,
+Volumen y subida progresiva de la alarma,Alarma,should,yes,partial,Global en Ajustes; no por alarma
+Borrar alarmas (y deshacer),Alarma,must,yes,yes,
+Ordenar alarmas por hora,Alarma,could,yes,yes,
+Desactivar/activar todas las alarmas,Alarma,could,yes,yes,
+Leer la hora en voz alta al sonar,Alarma,could,yes,skip,Depende de Bixby/TTS de Samsung
+Briefing del tiempo y noticias al descartar,Alarma,could,yes,skip,Servicio propio de Samsung
+Lista de ciudades con hora local,Reloj mundial,must,yes,yes,
+Diferencia horaria respecto a tu hora,Reloj mundial,must,yes,yes,
+Buscar y añadir ciudad,Reloj mundial,must,yes,yes,
+Eliminar y reordenar ciudades,Reloj mundial,should,yes,yes,
+Mapa o globo con las ciudades,Reloj mundial,could,yes,no,
+Conversor de hora entre ciudades,Reloj mundial,could,yes,yes,
+Tiempo meteorológico de cada ciudad,Reloj mundial,could,yes,skip,Necesita API de pago
+Iniciar/pausar cronómetro,Cronómetro,must,yes,yes,
+Vueltas con tiempo parcial y total,Cronómetro,must,yes,yes,
+Marcar vuelta más rápida y más lenta,Cronómetro,should,yes,yes,
+Restablecer cronómetro,Cronómetro,must,yes,yes,
+Centésimas de segundo,Cronómetro,should,yes,yes,Opcional desde el menú ⋮
+Copiar/compartir vueltas,Cronómetro,could,yes,yes,
+Cronómetro sigue en notificación con la app cerrada,Cronómetro,must,yes,yes,
+Varios cronómetros a la vez con colores y nombres,Cronómetro,could,no,yes,Extra de Cronos
+Estadísticas e historial de sesiones,Cronómetro,could,no,yes,Extra de Cronos
+Temporizador con selector de duración,Temporizador,must,yes,yes,
+Temporizadores predefinidos guardados,Temporizador,should,yes,yes,Lista de temporizadores guardados
+Varios temporizadores a la vez,Temporizador,should,yes,yes,
+Nombre del temporizador,Temporizador,should,yes,yes,
+Sonido por temporizador,Temporizador,should,yes,yes,
++1 min / reiniciar mientras suena,Temporizador,should,yes,yes,
+Notificación con cuenta atrás y botones,Temporizador,must,yes,yes,
+Alarma de temporizador a pantalla completa con app cerrada,Temporizador,must,yes,yes,
+Anillo de progreso visual,Temporizador,could,yes,partial,Barra lineal
+Secuencias de pasos (intervalos),Temporizador,could,no,yes,Extra de Cronos
+Widgets de pantalla de inicio,General,should,yes,partial,Solo widget de cronómetros/temporizadores; falta próxima alarma y reloj
+Tema claro/oscuro,General,should,yes,yes,Sigue al sistema
+Formato 24 h según el sistema,General,should,yes,yes,Android: DateFormat.is24HourFormat; web: Intl
+Pestañas Alarma / Reloj mundial / Cronómetro / Temporizador,General,must,yes,yes,
+Saltar solo la próxima alarma,Alarma,could,no,yes,Extra de Cronos
+Autoposponer si nadie la para,Alarma,should,yes,partial,Código nativo escrito; falta probarlo en un móvil real

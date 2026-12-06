@@ -98,6 +98,7 @@ public class CronosPlugin extends Plugin {
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
         r.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName()));
         r.put("sdk", Build.VERSION.SDK_INT);
+        r.put("is24", android.text.format.DateFormat.is24HourFormat(c));
         call.resolve(r);
     }
 

@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,14 +44,68 @@ final class Engine {
         return null;
     }
 
-    /** Elementos que se muestran (no terminados). */
+    /** Elementos que se muestran (no terminados). Las alarmas solo cuando están pospuestas. */
     static List<JSONObject> visible(JSONArray items) {
         List<JSONObject> out = new ArrayList<>();
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.optJSONObject(i);
-            if (it != null && !it.optBoolean("done")) out.add(it);
+            if (it == null || it.optBoolean("done")) continue;
+            if ("a".equals(it.optString("kind")) && !it.optBoolean("snoozed")) continue;
+            out.add(it);
         }
         return out;
+    }
+
+    /* ---------- Alarmas (despertador) ---------- */
+
+    /** Próxima vez que suena una alarma que se repite, después de «after». 0 si no se repite. */
+    static long nextOccurrence(JSONObject it, long after) {
+        JSONArray days = it.optJSONArray("days");
+        if (days == null || days.length() == 0) return 0;
+        boolean[] on = new boolean[7];
+        for (int i = 0; i < days.length(); i++) {
+            int d = days.optInt(i, -1);
+            if (d >= 0 && d < 7) on[d] = true;
+        }
+        long skip = it.optLong("skip");
+        int h = it.optInt("h"), m = it.optInt("m");
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(after);
+        for (int i = 0; i < 22; i++) {
+            c.set(Calendar.HOUR_OF_DAY, h);
+            c.set(Calendar.MINUTE, m);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            long t = c.getTimeInMillis();
+            if (t > after && on[c.get(Calendar.DAY_OF_WEEK) - 1] && t > skip) return t;
+            c.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        return 0;
+    }
+
+    static boolean canSnooze(JSONObject it) {
+        int max = it.optInt("snoozeMax", 3);
+        return it.optBoolean("snoozeOn", true) && (max <= 0 || it.optInt("snoozeN") < max);
+    }
+
+    /** La alarma acaba de sonar: se programa la siguiente (o se apaga si era de una vez). */
+    static void fireAlarm(JSONObject it, long now) throws JSONException {
+        if (!it.optBoolean("snoozed")) it.put("snoozeN", 0);
+        it.put("snoozed", false);
+        long next = nextOccurrence(it, now + 1000);
+        if (next > 0) it.put("end", next);
+        else finish(it, now);
+    }
+
+    /** Apunta una acción para que la app (JavaScript) la aplique al abrirse. */
+    static void queue(Context c, String key, String act, long ts) {
+        try {
+            JSONObject a = new JSONObject();
+            a.put("key", key);
+            a.put("act", act);
+            a.put("ts", ts);
+            Store.queue(c, a);
+        } catch (JSONException ignored) {}
     }
 
     static void refresh(Context c) {
@@ -76,10 +131,16 @@ final class Engine {
             if (it == null || !it.optBoolean("running")) continue;
             long end = it.optLong("end");
             if (end <= 0 || end > now) continue;
-            changed = true;
             String kind = it.optString("kind");
+            // Una alarma que llega un poco tarde (Android a veces la retrasa) se deja sonar.
+            if ("a".equals(kind) && now - end < 10 * 60000L) continue;
+            changed = true;
             try {
-                if ("t".equals(kind)) {
+                if ("a".equals(kind)) {
+                    fireAlarm(it, now);
+                    queue(c, it.optString("key"), "fired", now);
+                    if (notifyMissed) Notifs.info(c, it, "La alarma de las " + Fmt.hhmm(end) + " no sonó: el móvil estaba apagado");
+                } else if ("t".equals(kind)) {
                     long dur = Math.max(1000, it.optLong("dur"));
                     if (it.optBoolean("rep")) {
                         while (end <= now) end += dur;
@@ -187,6 +248,23 @@ final class Engine {
                     it.put("left", it.optLong("left", dur) + 60000);
                 }
             }
+        } else if ("a".equals(kind)) {
+            if ("snooze".equals(act)) {
+                it.put("snoozeN", it.optInt("snoozeN") + 1);
+                it.put("snoozed", true);
+                it.put("running", true);
+                it.put("done", false);
+                it.put("end", now + Math.max(1, it.optInt("snoozeMin", 5)) * 60000L);
+            } else if ("dismiss".equals(act)) {
+                boolean wasSnoozed = it.optBoolean("snoozed");
+                it.put("snoozed", false);
+                it.put("snoozeN", 0);
+                if (wasSnoozed) {
+                    long next = nextOccurrence(it, now);
+                    if (next > 0) it.put("end", next);
+                    else finish(it, now);
+                }
+            }
         } else if ("g".equals(kind)) {
             if ("toggle".equals(act)) {
                 if (done) {
@@ -231,7 +309,9 @@ final class Engine {
         if (am == null) return;
         Set<String> before = Store.getSet(c, "alarms");
         Set<String> now = new HashSet<>();
-        for (JSONObject it : visible(items)) {
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null || it.optBoolean("done")) continue;
             String kind = it.optString("kind");
             if ("c".equals(kind) || !it.optBoolean("running")) continue;
             long end = it.optLong("end");
