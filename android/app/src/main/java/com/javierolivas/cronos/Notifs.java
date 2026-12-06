@@ -1,0 +1,228 @@
+package com.javierolivas.cronos;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.drawable.Icon;
+import android.net.Uri;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONObject;
+
+/** Notificaciones: las fijas con el tiempo en directo, la de alarma y los avisos. */
+final class Notifs {
+    static final String CH_ACTIVE = "activos";
+    static final String CH_ALARM = "alarma";
+    static final String CH_STEP = "pasos";
+    static final String CH_INFO = "avisos";
+    static final String GROUP = "com.javierolivas.cronos.ACTIVOS";
+    static final String ACTION = "com.javierolivas.cronos.ACCION";
+    static final int SUMMARY_ID = 1;
+    static final int ALARM_ID = 2;
+    static final int STEP_ID = 3;
+    static final int RED = 0xFFE8402A;
+
+    private Notifs() {}
+
+    static NotificationManager nm(Context c) {
+        return (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+    }
+
+    static void channels(Context c) {
+        NotificationManager nm = nm(c);
+        if (nm == null) return;
+        NotificationChannel active = new NotificationChannel(CH_ACTIVE, "Cronómetros y temporizadores en marcha", NotificationManager.IMPORTANCE_LOW);
+        active.setShowBadge(false);
+        active.setSound(null, null);
+        active.enableVibration(false);
+        active.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+
+        NotificationChannel alarm = new NotificationChannel(CH_ALARM, "Alarmas de los temporizadores", NotificationManager.IMPORTANCE_HIGH);
+        alarm.setSound(null, null);
+        alarm.enableVibration(false);
+        alarm.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+
+        NotificationChannel step = new NotificationChannel(CH_STEP, "Cambios de paso en las secuencias", NotificationManager.IMPORTANCE_HIGH);
+        step.setSound(null, null);
+        step.enableVibration(false);
+        step.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+
+        NotificationChannel info = new NotificationChannel(CH_INFO, "Avisos", NotificationManager.IMPORTANCE_DEFAULT);
+        info.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+
+        nm.createNotificationChannels(Arrays.asList(active, alarm, step, info));
+    }
+
+    static int idFor(String key) {
+        return 1000 + (key.hashCode() & 0x0FFFFFFF);
+    }
+
+    static PendingIntent openApp(Context c) {
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static PendingIntent action(Context c, String key, String act) {
+        Intent i = new Intent(c, ActionReceiver.class)
+            .setAction(ACTION)
+            .setData(Uri.parse("cronos://accion/" + act + "/" + Uri.encode(key)))
+            .putExtra("key", key)
+            .putExtra("act", act);
+        return PendingIntent.getBroadcast(c, (act + key).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static Notification.Action button(Context c, String label, PendingIntent pi) {
+        return new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat_cronos), label, pi).build();
+    }
+
+    /** Una notificación fija por cada elemento en marcha, agrupadas bajo un resumen. */
+    static void postActive(Context c, org.json.JSONArray items) {
+        NotificationManager nm = nm(c);
+        if (nm == null) return;
+        channels(c);
+        List<JSONObject> list = Engine.visible(items);
+        Set<String> before = Store.getSet(c, "notifs");
+        Set<String> now = new HashSet<>();
+        long t = System.currentTimeMillis();
+        int index = 0;
+        Notification.InboxStyle inbox = new Notification.InboxStyle();
+        for (JSONObject it : list) {
+            String key = it.optString("key");
+            nm.notify(idFor(key), build(c, it, index++, t));
+            now.add(key);
+            inbox.addLine(it.optString("name") + " · " + summaryLine(it, t));
+        }
+        if (!list.isEmpty()) {
+            int n = list.size();
+            Notification summary = new Notification.Builder(c, CH_ACTIVE)
+                .setSmallIcon(R.drawable.ic_stat_cronos)
+                .setColor(RED)
+                .setContentTitle(n == 1 ? "1 en marcha" : n + " en marcha")
+                .setContentText(list.get(0).optString("name") + (n > 1 ? " y " + (n - 1) + " más" : ""))
+                .setStyle(inbox)
+                .setGroup(GROUP)
+                .setGroupSummary(true)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(openApp(c))
+                .build();
+            nm.notify(SUMMARY_ID, summary);
+        } else {
+            nm.cancel(SUMMARY_ID);
+        }
+        for (String key : before) {
+            if (!now.contains(key)) nm.cancel(idFor(key));
+        }
+        Store.putSet(c, "notifs", now);
+    }
+
+    private static String summaryLine(JSONObject it, long now) {
+        String kind = it.optString("kind");
+        boolean running = it.optBoolean("running");
+        if ("c".equals(kind)) return running ? "en marcha" : "en pausa " + Fmt.clock(it.optLong("elapsed"));
+        long left = running ? it.optLong("end") - now : it.optLong("left");
+        String base = "g".equals(kind) ? Engine.stepName(it) + " " : "";
+        return base + (running ? "termina a las " + Fmt.hhmm(it.optLong("end")) : "en pausa " + Fmt.countdown(left));
+    }
+
+    private static Notification build(Context c, JSONObject it, int index, long now) {
+        String key = it.optString("key");
+        String kind = it.optString("kind");
+        boolean running = it.optBoolean("running");
+        Notification.Builder b = new Notification.Builder(c, CH_ACTIVE)
+            .setSmallIcon(R.drawable.ic_stat_cronos)
+            .setColor(Fmt.color(it.optString("color")))
+            .setContentTitle(it.optString("name"))
+            .setGroup(GROUP)
+            .setSortKey(String.format(Locale.ROOT, "%03d", index))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory("stopwatch")
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(openApp(c));
+        if ("c".equals(kind)) {
+            if (running) {
+                b.setUsesChronometer(true).setShowWhen(true).setWhen(it.optLong("start")).setContentText("Cronómetro");
+            } else {
+                b.setShowWhen(false).setContentText("En pausa · " + Fmt.clock(it.optLong("elapsed")));
+            }
+            b.addAction(button(c, running ? "Pausar" : "Reanudar", action(c, key, "toggle")));
+        } else {
+            String text;
+            if ("t".equals(kind)) {
+                text = "Temporizador · " + Fmt.dur(it.optLong("dur")) + (it.optBoolean("rep") ? " · se repite" : "");
+            } else {
+                int rounds = it.optInt("rounds");
+                text = Engine.stepName(it) + " · ronda " + (it.optInt("ri") + 1) + (rounds > 0 ? " de " + rounds : "");
+            }
+            if (running) {
+                b.setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setWhen(it.optLong("end")).setContentText(text);
+            } else {
+                b.setShowWhen(false).setContentText("En pausa · " + Fmt.countdown(it.optLong("left")) + " · " + text);
+            }
+            b.addAction(button(c, running ? "Pausar" : "Reanudar", action(c, key, "toggle")));
+            if ("t".equals(kind)) b.addAction(button(c, "+1 min", action(c, key, "plus1")));
+            else b.addAction(button(c, "Siguiente paso", action(c, key, "skip")));
+        }
+        return b.build();
+    }
+
+    /** Notificación de la alarma sonando (con pantalla completa sobre el bloqueo). */
+    static Notification alarm(Context c, String key, String kind, String name, String color, String msg) {
+        Intent full = new Intent(c, AlarmActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            .putExtra("key", key).putExtra("kind", kind).putExtra("name", name)
+            .putExtra("color", color).putExtra("msg", msg);
+        PendingIntent fullPi = PendingIntent.getActivity(c, 11, full, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(c, CH_ALARM)
+            .setSmallIcon(R.drawable.ic_stat_cronos)
+            .setColor(Fmt.color(color))
+            .setContentTitle(name)
+            .setContentText(msg)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setOngoing(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setFullScreenIntent(fullPi, true)
+            .setContentIntent(fullPi)
+            .addAction(button(c, "Parar", AlarmService.stopIntent(c)));
+        if ("t".equals(kind)) b.addAction(button(c, "+1 min", action(c, key, "snooze")));
+        return b.build();
+    }
+
+    /** Aviso corto al cambiar de paso en una secuencia. */
+    static Notification step(Context c, String name, String color, String msg) {
+        return new Notification.Builder(c, CH_STEP)
+            .setSmallIcon(R.drawable.ic_stat_cronos)
+            .setColor(Fmt.color(color))
+            .setContentTitle(name)
+            .setContentText(msg)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setTimeoutAfter(6000)
+            .setContentIntent(openApp(c))
+            .build();
+    }
+
+    static void info(Context c, JSONObject it, String msg) {
+        NotificationManager nm = nm(c);
+        if (nm == null) return;
+        channels(c);
+        Notification n = new Notification.Builder(c, CH_INFO)
+            .setSmallIcon(R.drawable.ic_stat_cronos)
+            .setColor(Fmt.color(it.optString("color")))
+            .setContentTitle(it.optString("name"))
+            .setContentText(msg)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(c))
+            .build();
+        nm.notify(idFor("info:" + it.optString("key")), n);
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "com.javierolivas.cronos",
+  "appName": "Cronos",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#111214"
+  }
+}

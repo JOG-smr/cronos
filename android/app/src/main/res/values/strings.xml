@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cronos</string>
+    <string name="title_activity_main">Cronos</string>
+    <string name="package_name">com.javierolivas.cronos</string>
+    <string name="custom_url_scheme">com.javierolivas.cronos</string>
+    <string name="widget_description">Tus cronómetros y temporizadores en marcha</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://javierolivas.com\"}}, {\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://www.javierolivas.com\"}}]</string>
+</resources>

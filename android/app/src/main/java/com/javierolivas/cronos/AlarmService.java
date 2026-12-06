@@ -1,0 +1,161 @@
+package com.javierolivas.cronos;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.media.MediaPlayer;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import org.json.JSONObject;
+
+/** Hace sonar y vibrar la alarma aunque la app esté cerrada y el móvil bloqueado. */
+public class AlarmService extends Service {
+    static final String START = "com.javierolivas.cronos.ALARM_START";
+    static final String STOP = "com.javierolivas.cronos.ALARM_STOP";
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private MediaPlayer player;
+    private boolean ringing;
+    private Runnable crescendo;
+
+    static void start(Context c, JSONObject it, String mode, String msg) {
+        Intent i = new Intent(c, AlarmService.class).setAction(START)
+            .putExtra("key", it.optString("key"))
+            .putExtra("kind", it.optString("kind"))
+            .putExtra("name", it.optString("name"))
+            .putExtra("color", it.optString("color"))
+            .putExtra("sound", it.optString("sound"))
+            .putExtra("mode", mode)
+            .putExtra("msg", msg);
+        try {
+            c.startForegroundService(i);
+        } catch (Exception e) {
+            // Si Android no deja arrancar el servicio, al menos se ve el aviso.
+            Notifs.info(c, it, msg);
+        }
+    }
+
+    static void stop(Context c) {
+        try {
+            c.startService(new Intent(c, AlarmService.class).setAction(STOP));
+        } catch (Exception ignored) {}
+    }
+
+    static PendingIntent stopIntent(Context c) {
+        Intent i = new Intent(c, AlarmService.class).setAction(STOP);
+        return PendingIntent.getService(c, 12, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || STOP.equals(intent.getAction())) {
+            finishAlarm();
+            return START_NOT_STICKY;
+        }
+        JSONObject set = Engine.settings(Store.state(this));
+        boolean snd = set.optBoolean("snd", true);
+        boolean vib = set.optBoolean("vib", true);
+        int vol = set.optInt("vol", 100);
+        int vibPct = set.optInt("vibPct", 80);
+        boolean cresc = set.optBoolean("cresc", false);
+        int ringMin = Math.max(1, set.optInt("ringMin", 1));
+        String sound = intent.getStringExtra("sound");
+        if (sound == null || sound.length() == 0) sound = set.optString("sound", "");
+
+        String key = intent.getStringExtra("key");
+        String kind = intent.getStringExtra("kind");
+        String name = intent.getStringExtra("name");
+        String color = intent.getStringExtra("color");
+        String msg = intent.getStringExtra("msg");
+        boolean full = "full".equals(intent.getStringExtra("mode"));
+
+        if (full) {
+            Notification n = Notifs.alarm(this, key, kind, name, color, msg);
+            foreground(Notifs.ALARM_ID, n);
+            stopSound();
+            ringing = true;
+            if (snd) startSound(sound, vol, cresc);
+            if (vib) Sound.vibrate(this, vibPct, true);
+            handler.removeCallbacksAndMessages(null);
+            if (cresc && player != null) handler.post(crescendo);
+            handler.postDelayed(this::finishAlarm, ringMin * 60000L);
+        } else {
+            Notification n = Notifs.step(this, name, color, msg);
+            if (!ringing) foreground(Notifs.STEP_ID, n);
+            else Notifs.nm(this).notify(Notifs.STEP_ID, n);
+            if (snd) Sound.beep(vol);
+            if (vib) Sound.vibrate(this, vibPct, false);
+            if (!ringing) {
+                handler.postDelayed(() -> {
+                    if (!ringing) {
+                        stopForeground(Service.STOP_FOREGROUND_DETACH);
+                        stopSelf();
+                    }
+                }, 2500);
+            }
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void foreground(int id, Notification n) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } else {
+            startForeground(id, n);
+        }
+    }
+
+    private void startSound(String uri, int vol, boolean cresc) {
+        player = Sound.play(this, uri, true);
+        if (player == null) return;
+        final float target = Math.max(0.05f, Math.min(1f, vol / 100f));
+        if (!cresc) {
+            player.setVolume(target, target);
+            return;
+        }
+        final long t0 = System.currentTimeMillis();
+        player.setVolume(0.05f, 0.05f);
+        crescendo = new Runnable() {
+            @Override
+            public void run() {
+                if (player == null) return;
+                float k = Math.min(1f, (System.currentTimeMillis() - t0) / 20000f);
+                float v = 0.05f + (target - 0.05f) * k;
+                try { player.setVolume(v, v); } catch (Exception ignored) {}
+                if (k < 1f) handler.postDelayed(this, 500);
+            }
+        };
+    }
+
+    private void stopSound() {
+        Sound.release(player);
+        player = null;
+        Sound.stopVibration(this);
+    }
+
+    private void finishAlarm() {
+        ringing = false;
+        handler.removeCallbacksAndMessages(null);
+        stopSound();
+        AlarmActivity.closeIfOpen();
+        stopForeground(Service.STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
+    @Override
+    public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        stopSound();
+        super.onDestroy();
+    }
+}

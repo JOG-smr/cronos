@@ -1,0 +1,253 @@
+package com.javierolivas.cronos;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Lógica nativa: mantiene al día las notificaciones, las alarmas exactas y el widget
+ * a partir del estado que manda la app (cronómetros, temporizadores y secuencias).
+ */
+final class Engine {
+    static final String ACTION_ALARM = "com.javierolivas.cronos.ALARM";
+    private Engine() {}
+
+    static JSONArray items(JSONObject state) {
+        JSONArray a = state.optJSONArray("items");
+        if (a == null) {
+            a = new JSONArray();
+            try { state.put("items", a); } catch (JSONException ignored) {}
+        }
+        return a;
+    }
+
+    static JSONObject settings(JSONObject state) {
+        JSONObject s = state.optJSONObject("settings");
+        return s != null ? s : new JSONObject();
+    }
+
+    static JSONObject find(JSONArray items, String key) {
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it != null && key.equals(it.optString("key"))) return it;
+        }
+        return null;
+    }
+
+    /** Elementos que se muestran (no terminados). */
+    static List<JSONObject> visible(JSONArray items) {
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it != null && !it.optBoolean("done")) out.add(it);
+        }
+        return out;
+    }
+
+    static void refresh(Context c) {
+        refresh(c, false);
+    }
+
+    /** Pone al día todo. afterBoot = el móvil se acaba de encender. */
+    static synchronized void refresh(Context c, boolean afterBoot) {
+        JSONObject st = Store.state(c);
+        JSONArray items = items(st);
+        long now = System.currentTimeMillis();
+        if (catchUp(c, items, now, afterBoot)) Store.saveState(c, st);
+        Notifs.postActive(c, items);
+        schedule(c, items);
+        CronosWidget.update(c, items);
+    }
+
+    /** Avanza los temporizadores/secuencias cuyo final ya pasó (p. ej. con el móvil apagado). */
+    static boolean catchUp(Context c, JSONArray items, long now, boolean notifyMissed) {
+        boolean changed = false;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null || !it.optBoolean("running")) continue;
+            long end = it.optLong("end");
+            if (end <= 0 || end > now) continue;
+            changed = true;
+            String kind = it.optString("kind");
+            try {
+                if ("t".equals(kind)) {
+                    long dur = Math.max(1000, it.optLong("dur"));
+                    if (it.optBoolean("rep")) {
+                        while (end <= now) end += dur;
+                        it.put("end", end);
+                    } else {
+                        finish(it, end);
+                        if (notifyMissed) Notifs.info(c, it, "Terminó a las " + Fmt.hhmm(end) + " (con el móvil apagado)");
+                    }
+                } else if ("g".equals(kind)) {
+                    boolean fin = false;
+                    while (!fin && it.optBoolean("running") && it.optLong("end") <= now) fin = advanceSeq(it);
+                    if (fin && notifyMissed) Notifs.info(c, it, "Secuencia completada a las " + Fmt.hhmm(it.optLong("doneAt")));
+                }
+            } catch (JSONException ignored) {}
+        }
+        return changed;
+    }
+
+    static void finish(JSONObject it, long at) throws JSONException {
+        it.put("running", false);
+        it.put("done", true);
+        it.put("doneAt", at);
+        it.put("end", 0);
+    }
+
+    /** Pasa al siguiente paso de una secuencia. Devuelve true si la secuencia ha terminado. */
+    static boolean advanceSeq(JSONObject it) throws JSONException {
+        JSONArray steps = it.optJSONArray("steps");
+        if (steps == null || steps.length() == 0) {
+            finish(it, System.currentTimeMillis());
+            return true;
+        }
+        long end = it.optLong("end");
+        int si = it.optInt("si") + 1;
+        int ri = it.optInt("ri");
+        if (si >= steps.length()) {
+            si = 0;
+            ri++;
+            int rounds = it.optInt("rounds");
+            if (rounds > 0 && ri >= rounds) {
+                it.put("si", 0);
+                it.put("ri", 0);
+                finish(it, end);
+                return true;
+            }
+        }
+        it.put("si", si);
+        it.put("ri", ri);
+        it.put("end", end + Math.max(1000, steps.optJSONObject(si).optLong("dur")));
+        return false;
+    }
+
+    static long stepDur(JSONObject it) {
+        JSONArray steps = it.optJSONArray("steps");
+        if (steps == null || steps.length() == 0) return 1000;
+        JSONObject s = steps.optJSONObject(Math.min(it.optInt("si"), steps.length() - 1));
+        return s == null ? 1000 : Math.max(1000, s.optLong("dur"));
+    }
+
+    static String stepName(JSONObject it) {
+        JSONArray steps = it.optJSONArray("steps");
+        if (steps == null || steps.length() == 0) return "";
+        JSONObject s = steps.optJSONObject(Math.min(it.optInt("si"), steps.length() - 1));
+        return s == null ? "" : s.optString("name");
+    }
+
+    /** Aplica una acción hecha desde una notificación o la pantalla de alarma. */
+    static void applyAction(JSONObject it, String act, long now) throws JSONException {
+        String kind = it.optString("kind");
+        boolean running = it.optBoolean("running");
+        boolean done = it.optBoolean("done");
+        if ("c".equals(kind)) {
+            if ("toggle".equals(act)) {
+                if (running) {
+                    it.put("elapsed", Math.max(0, now - it.optLong("start")));
+                    it.put("running", false);
+                } else {
+                    it.put("start", now - it.optLong("elapsed"));
+                    it.put("running", true);
+                }
+            }
+        } else if ("t".equals(kind)) {
+            long dur = Math.max(1000, it.optLong("dur"));
+            if ("toggle".equals(act)) {
+                if (done) {
+                    it.put("end", now + dur);
+                    it.put("running", true);
+                    it.put("done", false);
+                } else if (running) {
+                    it.put("left", Math.max(1000, it.optLong("end") - now));
+                    it.put("end", 0);
+                    it.put("running", false);
+                } else {
+                    it.put("end", now + Math.max(1000, it.optLong("left", dur)));
+                    it.put("running", true);
+                }
+            } else if ("plus1".equals(act) || "snooze".equals(act)) {
+                if (done || "snooze".equals(act)) {
+                    it.put("end", now + 60000);
+                    it.put("running", true);
+                    it.put("done", false);
+                } else if (running) {
+                    it.put("end", it.optLong("end") + 60000);
+                } else {
+                    it.put("left", it.optLong("left", dur) + 60000);
+                }
+            }
+        } else if ("g".equals(kind)) {
+            if ("toggle".equals(act)) {
+                if (done) {
+                    it.put("si", 0);
+                    it.put("ri", 0);
+                    it.put("done", false);
+                    it.put("running", true);
+                    it.put("end", now + stepDur(it));
+                } else if (running) {
+                    it.put("left", Math.max(1000, it.optLong("end") - now));
+                    it.put("end", 0);
+                    it.put("running", false);
+                } else {
+                    it.put("end", now + Math.max(1000, it.optLong("left", stepDur(it))));
+                    it.put("running", true);
+                }
+            } else if ("skip".equals(act) && !done) {
+                it.put("end", now);
+                boolean fin = advanceSeq(it);
+                if (!fin && !running) {
+                    it.put("left", Math.max(1000, it.optLong("end") - now));
+                    it.put("end", 0);
+                    it.put("running", false);
+                } else if (!fin) {
+                    it.put("running", true);
+                }
+            }
+        }
+    }
+
+    static PendingIntent alarmIntent(Context c, String key) {
+        Intent i = new Intent(c, AlarmReceiver.class)
+            .setAction(ACTION_ALARM)
+            .setData(Uri.parse("cronos://alarm/" + Uri.encode(key)))
+            .putExtra("key", key);
+        return PendingIntent.getBroadcast(c, key.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Programa una alarma exacta por cada temporizador o secuencia en marcha. */
+    static void schedule(Context c, JSONArray items) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Set<String> before = Store.getSet(c, "alarms");
+        Set<String> now = new HashSet<>();
+        for (JSONObject it : visible(items)) {
+            String kind = it.optString("kind");
+            if ("c".equals(kind) || !it.optBoolean("running")) continue;
+            long end = it.optLong("end");
+            if (end <= 0) continue;
+            String key = it.optString("key");
+            PendingIntent pi = alarmIntent(c, key);
+            try {
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(end, Notifs.openApp(c)), pi);
+            } catch (SecurityException e) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pi);
+            }
+            now.add(key);
+        }
+        for (String key : before) {
+            if (!now.contains(key)) am.cancel(alarmIntent(c, key));
+        }
+        Store.putSet(c, "alarms", now);
+    }
+}

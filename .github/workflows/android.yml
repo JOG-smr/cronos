@@ -1,0 +1,97 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Copiar la web a Android
+        run: npx cap sync android
+
+      - name: Leer la versión
+        id: v
+        run: |
+          VER=$(node -p "require('./www/version.json').version")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Versión: $VER"
+
+      - name: Preparar la firma
+        id: ks
+        env:
+          KS: ${{ secrets.CRONOS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > android/app/cronos-release.jks
+            echo "signed=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Faltan los secretos de firma: se compila una APK de prueba sin publicar."
+            echo "signed=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compilar APK firmada
+        if: steps.ks.outputs.signed == '1'
+        working-directory: android
+        env:
+          CRONOS_KEYSTORE_PASSWORD: ${{ secrets.CRONOS_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../Cronos-${{ steps.v.outputs.version }}.apk
+
+      - name: Compilar APK de prueba
+        if: steps.ks.outputs.signed != '1'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../Cronos-${{ steps.v.outputs.version }}-prueba.apk
+
+      - name: Guardar la APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cronos-${{ steps.v.outputs.version }}
+          path: Cronos-*.apk
+
+      - name: Publicar la versión en Releases
+        if: steps.ks.outputs.signed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.v.outputs.version }}
+        run: |
+          TAG="v$VER"
+          cp "Cronos-$VER.apk" cronos.apk
+          node -e "const v=require('./www/version.json');console.log((v.novedades||[]).map(n=>'- '+n).join('\n')+'\n\n**Descarga:** Cronos-$VER.apk (o cronos.apk, que siempre es la última).')" > notas.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Cronos-$VER.apk" cronos.apk --clobber
+            gh release edit "$TAG" --notes-file notas.md --latest
+          else
+            gh release create "$TAG" "Cronos-$VER.apk" cronos.apk --title "Cronos $VER" --notes-file notas.md --latest
+          fi

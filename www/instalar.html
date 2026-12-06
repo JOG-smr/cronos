@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Descargar Cronos</title>
+<meta name="theme-color" content="#fbfbf9">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(fonts/archivo-latin-800-normal.woff2) format('woff2')}
+/* VOICE: a calm app-store page for one app.
+   IDEA: the app's own store listing: icon, name, version, one big button.
+   PICTURE: the large app icon over a red field that carries the app's colour.
+   COLOUR and TYPE: the app's red #e8402a, white card, Archivo like the app.
+   LAYOUT: one column; red band, card with icon, button, then what's inside. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf9,#111214);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#141414,#f1f1ee);--mut:light-dark(#6b6b68,#9a9a96);--line:light-dark(#e6e5e0,#2b2c30);--red:#e8402a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--red);height:170px}
+main{max-width:520px;margin:-120px auto 0;padding:0 16px max(40px,env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px 20px;text-align:center;box-shadow:0 12px 40px #0002}
+.card img{width:112px;height:112px;border-radius:26px;box-shadow:0 8px 24px #e8402a55;margin-top:-80px;background:var(--red)}
+h1{font-size:34px;line-height:1.05;margin:14px 0 4px}
+.tag{color:var(--mut);margin:0 0 16px}
+.ver{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:18px}
+.ver span{font-size:14px;border-radius:10px;padding:4px 10px;background:color-mix(in srgb,var(--line) 70%,transparent)}
+.ver span.new{background:#e8402a1f;color:var(--red);font-weight:600}
+.main{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:58px;border:0;border-radius:16px;background:var(--red);color:#fff;font:800 19px Archivo,sans-serif;cursor:pointer;text-decoration:none}
+.main:disabled{opacity:.6}
+.main svg{width:22px;height:22px;fill:currentColor}
+.sec{display:inline-block;margin-top:12px;color:var(--ink);font-weight:600;background:none;border:0;font:600 15px Archivo,sans-serif;cursor:pointer;text-decoration:underline;min-height:44px}
+.state{margin:14px 0 0;font-size:15px;color:var(--mut)}
+.help{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
+.help h2{font-size:17px;margin:0 0 8px}
+.help ol{margin:0;padding-left:20px}.help li{margin:4px 0}
+.help a.main{margin-top:12px;height:50px;font-size:16px}
+.feat{display:grid;gap:10px;margin-top:22px}
+.feat div{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start}
+.feat i{width:34px;height:34px;border-radius:10px;background:#e8402a1a;display:grid;place-items:center;font-style:normal;color:var(--red);font-weight:800}
+.feat b{display:block}.feat span{color:var(--mut);font-size:15px}
+.news{margin-top:22px}.news h3{font-size:16px;margin:0 0 6px}.news ul{margin:0;padding-left:20px;color:var(--mut)}
+button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--ink) 50%,transparent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="band"></div>
+<main>
+  <section class="card">
+    <img src="icons/icon-192.png" alt="Icono de Cronos" width="112" height="112">
+    <h1>Cronos</h1>
+    <p class="tag">Cronómetros, temporizadores y estadísticas de tu tiempo</p>
+    <div class="ver" id="ver"><span id="vLatest">Versión …</span></div>
+    <button class="main" id="mainBtn" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM5 19h14v2H5z"/></svg><span id="mainTxt">Comprobando…</span>
+    </button>
+    <p class="state" id="state"></p>
+    <a class="sec" id="openApp" href="./" hidden>Abrir la app</a>
+  </section>
+
+  <section class="help" id="helpBrave" hidden>
+    <h2>Instálala con Chrome</h2>
+    <p style="margin:0">Este navegador solo crea un acceso directo. Para tenerla como una app de verdad, ábrela en Chrome y pulsa Descargar.</p>
+    <a class="main" id="toChrome" href="#">Abrir en Chrome</a>
+  </section>
+  <section class="help" id="helpManual" hidden>
+    <h2>Cómo instalarla</h2>
+    <ol id="steps"></ol>
+  </section>
+
+  <div class="feat">
+    <div><i>1</i><p style="margin:0"><b>Varios cronómetros a la vez</b><span>Mide cuánto tiempo estás sentado, trabajando o estudiando, con vueltas y objetivos diarios.</span></p></div>
+    <div><i>2</i><p style="margin:0"><b>Temporizadores y secuencias</b><span>Encadena pasos (30 s + 1 min + 20 s) y repítelos las veces que quieras.</span></p></div>
+    <div><i>3</i><p style="margin:0"><b>Estadísticas</b><span>Rachas, media diaria, tu hora punta y el reparto de tu tiempo.</span></p></div>
+  </div>
+  <div class="news" id="news" hidden><h3>Novedades</h3><ul id="newsList"></ul></div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let deferred=null,latest=null;
+const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const isBrave=!!navigator.brave;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const isAndroid=/android/i.test(navigator.userAgent);
+
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;decide()});
+addEventListener('appinstalled',()=>{try{localStorage.setItem('cronos-installed','1');if(latest)localStorage.setItem('cronos-version',latest)}catch(e){}
+  deferred=null;show('installed',latest);$('#state').textContent='¡Instalada! Ya la tienes en tu pantalla de inicio.'});
+
+async function installedNow(){
+  if(isStandalone||ls('cronos-installed')==='1')return true;
+  try{if(navigator.getInstalledRelatedApps){const r=await navigator.getInstalledRelatedApps();if(r&&r.length)return true}}catch(e){}
+  return false;
+}
+function setBtn(txt,on){$('#mainTxt').textContent=txt;$('#mainBtn').disabled=!on}
+let mode=null;
+function show(m,mine){
+  mode=m;
+  const vl=$('#vLatest');vl.textContent=latest?'Última versión: '+latest:'Versión desconocida';
+  $('#ver').querySelectorAll('.mine').forEach(x=>x.remove());
+  if(m==='installed'||m==='inapp'){
+    const s=document.createElement('span');s.className='mine';s.textContent=mine?'Tu versión: '+mine:'Instalada';$('#ver').prepend(s);
+    const outdated=latest&&mine&&+mine<+latest;
+    if(outdated)vl.classList.add('new');
+    setBtn(outdated||!mine?'Actualizar':'Actualizada',outdated||!mine);
+    $('#state').textContent=outdated?'Hay una versión nueva disponible.':mine?'Tienes la última versión.':'';
+    $('#openApp').hidden=m==='inapp';
+  }else{
+    setBtn('Descargar',true);$('#openApp').hidden=true;
+    $('#state').textContent='Gratis · sin anuncios · funciona sin conexión';
+  }
+}
+async function decide(){
+  const mine=ls('cronos-version');
+  if(isStandalone)return show('inapp',mine);
+  if(await installedNow())return show('installed',mine);
+  show('install');
+}
+$('#mainBtn').addEventListener('click',async()=>{
+  if(mode==='install'){
+    if(deferred){deferred.prompt();const r=await deferred.userChoice.catch(()=>null);deferred=null;
+      if(r&&r.outcome==='accepted')$('#state').textContent='Instalando…';return}
+    manualHelp();return;
+  }
+  setBtn('Actualizando…',false);
+  try{
+    const reg=await navigator.serviceWorker.getRegistration('./')||await navigator.serviceWorker.register('sw.js');
+    await reg.update();
+    await new Promise(r=>setTimeout(r,1500));
+    try{localStorage.setItem('cronos-version',latest)}catch(e){}
+    show(mode,latest);
+    $('#state').textContent=mode==='inapp'?'Actualizada a la versión '+latest+'. Se recargará…':'Actualizada a la versión '+latest+'. Ábrela desde tu pantalla de inicio.';
+    if(mode==='inapp')setTimeout(()=>location.href='./',1200);
+  }catch(e){setBtn('Actualizar',true);$('#state').textContent='No se pudo actualizar. Comprueba tu conexión.'}
+});
+function manualHelp(){
+  if(isBrave&&isAndroid){
+    const u=location.href.replace(/^https?:\/\//,'');
+    $('#toChrome').href='intent://'+u+'#Intent;scheme=https;package=com.android.chrome;end';
+    $('#helpBrave').hidden=false;$('#helpBrave').scrollIntoView({behavior:'smooth'});return;
+  }
+  const steps=isIOS?['Abre esta página en Safari.','Pulsa el botón Compartir (el cuadrado con la flecha).','Elige «Añadir a pantalla de inicio».']
+    :['Abre esta página en Chrome.','Pulsa el menú ⋮ de arriba a la derecha.','Elige «Instalar app» o «Añadir a pantalla de inicio».'];
+  $('#steps').innerHTML=steps.map(s=>'<li>'+esc(s)+'</li>').join('');
+  $('#helpManual').hidden=false;$('#helpManual').scrollIntoView({behavior:'smooth'});
+}
+(async()=>{
+  try{const r=await fetch('version.json',{cache:'no-store'});const v=await r.json();latest=String(v.version);
+    if(Array.isArray(v.novedades)&&v.novedades.length){$('#newsList').innerHTML=v.novedades.map(n=>'<li>'+esc(n)+'</li>').join('');$('#news').hidden=false}
+  }catch(e){}
+  decide();
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
