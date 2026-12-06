@@ -1,0 +1,325 @@
+{
+ "_about": "Themes reviews.py sorts feedback into. Patterns are Python regular expressions, matched case-insensitively against the review text. kind is complaint (something users hate) or request (something users want that is missing). Edit freely: add the app category's own words (for a booking app: double booking, time zone, no-show).",
+ "request_patterns": [
+  "\\bi wish\\b",
+  "\\bplease add\\b",
+  "\\bwould be (nice|great|good|helpful)\\b",
+  "\\bwould love\\b",
+  "\\bneeds? (a|an|the|to|more)\\b",
+  "\\bno way to\\b",
+  "\\bthere'?s no (way|option)\\b",
+  "\\b(can'?t|cannot|unable to) (even )?(add|change|edit|set|choose|export|import|customi[sz]e|connect|undo|delete|turn off)\\b",
+  "\\b(missing|lacks|lacking)\\b",
+  "\\bdoesn'?t (have|support|let|allow)\\b",
+  "\\bif only\\b",
+  "\\bfeature request\\b",
+  "\\bwhy (can'?t|isn'?t|doesn'?t)\\b",
+  "\\bojal[aá]\\b",
+  "\\bpor favor (a[ñn]ad|pon)",
+  "\\bdeber[ií]an?\\b",
+  "\\bme gustar[ií]a\\b",
+  "\\bfalta\\b",
+  "\\bno (se puede|deja|permite|hay forma)\\b",
+  "\\bestar[ií]a (bien|genial)\\b",
+  "\\bwant(ed)? (a|an|to be able)\\b"
+ ],
+ "themes": [
+  {
+   "id": "bugs",
+   "label": "Bugs and crashes",
+   "kind": "complaint",
+   "patterns": [
+    "\\bcrash(es|ed|ing)?\\b",
+    "\\bbugs?\\b",
+    "\\bbuggy\\b",
+    "\\bglitch",
+    "\\bfreez(e|es|ing)\\b",
+    "\\bbroken\\b",
+    "\\b(doesn'?t|does not|stopped) work",
+    "\\bnot working\\b",
+    "\\berror\\b"
+   ]
+  },
+  {
+   "id": "performance",
+   "label": "Slow, laggy, heavy",
+   "kind": "complaint",
+   "patterns": [
+    "\\bslow\\b",
+    "\\blag(gy|s)?\\b",
+    "\\bloading\\b",
+    "\\btakes forever\\b",
+    "\\bbattery\\b",
+    "\\bsluggish\\b",
+    "\\bheavy\\b"
+   ]
+  },
+  {
+   "id": "ux",
+   "label": "Confusing or clunky to use",
+   "kind": "complaint",
+   "patterns": [
+    "\\bconfus",
+    "\\bhard to (use|find|navigate|understand)\\b",
+    "\\bcomplicated\\b",
+    "\\bcluttered\\b",
+    "\\bunintuitive\\b",
+    "\\bnot intuitive\\b",
+    "\\bclunky\\b",
+    "\\btoo many (steps|clicks|taps)\\b",
+    "\\blearning curve\\b",
+    "\\bcan'?t find\\b"
+   ]
+  },
+  {
+   "id": "notifications",
+   "label": "Notifications and spam",
+   "kind": "complaint",
+   "patterns": [
+    "\\bnotification",
+    "\\bspam",
+    "\\btoo many emails\\b",
+    "\\bpush\\b",
+    "\\breminders?\\b"
+   ]
+  },
+  {
+   "id": "privacy",
+   "label": "Privacy and permissions",
+   "kind": "complaint",
+   "patterns": [
+    "\\bprivacy\\b",
+    "\\btracking\\b",
+    "\\bsell(s|ing)? (my )?data\\b",
+    "\\bpermissions?\\b",
+    "\\bcreepy\\b"
+   ]
+  },
+  {
+   "id": "integrations",
+   "label": "Integrations, import and export",
+   "kind": "request",
+   "patterns": [
+    "\\bintegrat",
+    "\\bzapier\\b",
+    "\\bgoogle (calendar|sheets|drive)\\b",
+    "\\boutlook\\b",
+    "\\bslack\\b",
+    "\\bapi\\b",
+    "\\bexport\\b",
+    "\\bimport\\b",
+    "\\bcsv\\b",
+    "\\bwebhook"
+   ]
+  },
+  {
+   "id": "platforms",
+   "label": "Platforms, offline and mobile",
+   "kind": "request",
+   "patterns": [
+    "\\boffline\\b",
+    "\\bandroid\\b",
+    "\\bipad\\b",
+    "\\btablet\\b",
+    "\\bdesktop app\\b",
+    "\\bmac app\\b",
+    "\\bwindows\\b",
+    "\\bmobile (app|version)\\b",
+    "\\bweb version\\b"
+   ]
+  },
+  {
+   "id": "customisation",
+   "label": "Customisation and control",
+   "kind": "request",
+   "patterns": [
+    "\\bcustomi[sz]",
+    "\\bdark mode\\b",
+    "\\btheme\\b",
+    "\\bbranding\\b",
+    "\\bwhite.?label\\b",
+    "\\btemplates?\\b",
+    "\\bsettings?\\b",
+    "\\boption to\\b"
+   ]
+  },
+  {
+   "id": "alarm_fail",
+   "label": "La alarma o el aviso no suena",
+   "kind": "complaint",
+   "patterns": [
+    "\\b(didn'?t|did not|doesn'?t|does not|won'?t|never|fails? to) (go off|ring|sound|alert|work in (the )?background)",
+    "\\bno (ha )?son(ó|o|aba|ar)\\b",
+    "\\bnunca suenan?\\b",
+    "\\balarmas? perdidas?\\b",
+    "\\bno suena\\b",
+    "\\b(late|slept through|overslept|missed my)\\b",
+    "\\bllegu[eé] tarde\\b",
+    "\\bunreliable\\b",
+    "\\bno es de fiar\\b"
+   ]
+  },
+  {
+   "id": "subscription",
+   "label": "Suscripción, paywall y precio",
+   "kind": "complaint",
+   "patterns": [
+    "\\bsubscri",
+    "\\bsuscrip",
+    "\\bpaywall",
+    "\\b(pro|premium) version\\b",
+    "\\bversi[oó]n (pro|premium)\\b",
+    "\\bone.?time (purchase|payment|fee)\\b",
+    "\\bpago [uú]nico\\b",
+    "\\bper (month|year|week)\\b",
+    "\\bal (mes|año)\\b",
+    "\\bcaro\\b",
+    "\\bexpensive\\b",
+    "\\bpay(ing)? for\\b",
+    "\\bpagar\\b",
+    "\\bfree trial\\b",
+    "\\bprueba gratis\\b",
+    "\\bused to be free\\b",
+    "\\bera gratis\\b",
+    "\\bunlock\\b",
+    "\\bdesbloque"
+   ]
+  },
+  {
+   "id": "ads_es",
+   "label": "Anuncios",
+   "kind": "complaint",
+   "patterns": [
+    "\\bads?\\b",
+    "\\badvert",
+    "\\banuncios?\\b",
+    "\\bpublicidad\\b"
+   ]
+  },
+  {
+   "id": "background",
+   "label": "Funciona con la pantalla apagada / en segundo plano",
+   "kind": "request",
+   "patterns": [
+    "\\bbackground\\b",
+    "\\bsegundo plano\\b",
+    "\\block ?screen\\b",
+    "\\bpantalla (de )?bloqueo\\b",
+    "\\bscreen (is )?(off|locked)\\b",
+    "\\bpantalla apagada\\b",
+    "\\bwhen (the )?(phone|screen) (is )?(locked|off|asleep)\\b"
+   ]
+  },
+  {
+   "id": "sounds",
+   "label": "Sonidos, voz y avisos",
+   "kind": "request",
+   "patterns": [
+    "\\bsounds?\\b",
+    "\\bsonidos?\\b",
+    "\\bvoice\\b",
+    "\\bvoz\\b",
+    "\\bbeeps?\\b",
+    "\\bpitidos?\\b",
+    "\\bmusic\\b",
+    "\\bm[uú]sica\\b",
+    "\\bspotify\\b",
+    "\\bvolume\\b",
+    "\\bvolumen\\b",
+    "\\bvibrat",
+    "\\bvibra"
+   ]
+  },
+  {
+   "id": "multi",
+   "label": "Varios temporizadores o cronómetros a la vez",
+   "kind": "request",
+   "patterns": [
+    "\\bmultiple (timers|stopwatches|alarms)\\b",
+    "\\bvarios (temporizadores|cron[oó]metros)\\b",
+    "\\bat the same time\\b",
+    "\\bal mismo tiempo\\b",
+    "\\bsimultane"
+   ]
+  },
+  {
+   "id": "stats",
+   "label": "Estadísticas, historial y exportar",
+   "kind": "request",
+   "patterns": [
+    "\\bstatistic",
+    "\\bestad[ií]stica",
+    "\\bhistory\\b",
+    "\\bhistorial\\b",
+    "\\breports?\\b",
+    "\\binformes?\\b",
+    "\\bcharts?\\b",
+    "\\bgr[aá]fic",
+    "\\bexport",
+    "\\bexportar\\b",
+    "\\bcsv\\b",
+    "\\blog(ged|s)?\\b"
+   ]
+  },
+  {
+   "id": "widgets",
+   "label": "Widgets y reloj/Watch",
+   "kind": "request",
+   "patterns": [
+    "\\bwidgets?\\b",
+    "\\bwidjet\\b",
+    "\\bapple watch\\b",
+    "\\bwatch app\\b",
+    "\\bwear ?os\\b",
+    "\\bsmartwatch\\b",
+    "\\blive activit"
+   ]
+  },
+  {
+   "id": "routines",
+   "label": "Rutinas, intervalos y plantillas guardadas",
+   "kind": "request",
+   "patterns": [
+    "\\broutines?\\b",
+    "\\brutinas?\\b",
+    "\\bpresets?\\b",
+    "\\btemplates?\\b",
+    "\\bplantillas?\\b",
+    "\\bsave (my )?(workouts?|timers?)\\b",
+    "\\bguardar\\b",
+    "\\bintervals?\\b",
+    "\\bintervalos?\\b",
+    "\\bsets?\\b",
+    "\\brounds?\\b",
+    "\\brondas?\\b"
+   ]
+  },
+  {
+   "id": "sync_es",
+   "label": "Sincronizar y perder datos",
+   "kind": "complaint",
+   "patterns": [
+    "\\bsync",
+    "\\bsincroni",
+    "\\blost (all|my)\\b",
+    "\\bperd[ií] (todo|mis)\\b",
+    "\\bbackup\\b",
+    "\\bcopia de seguridad\\b",
+    "\\bnew phone\\b",
+    "\\bm[oó]vil nuevo\\b"
+   ]
+  },
+  {
+   "id": "updates_es",
+   "label": "Una actualización lo empeoró",
+   "kind": "complaint",
+   "patterns": [
+    "\\bactualizaci[oó]n\\b",
+    "\\bupdate\\b",
+    "\\bused to\\b",
+    "\\bbring back\\b",
+    "\\bantes (era|funcionaba)\\b"
+   ]
+  }
+ ]
+}
