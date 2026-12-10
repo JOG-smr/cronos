@@ -54,6 +54,8 @@ public class AlarmReceiver extends BroadcastReceiver {
                             mode = "step";
                         }
                     }
+                    // La app (si está abierta) se pone al día con esta acción en vez de adelantarse.
+                    if (!"a".equals(kind)) Engine.queue(c, key, "fired", now);
                     Store.saveState(c, st);
                     fired = it;
                 } catch (JSONException ignored) {}

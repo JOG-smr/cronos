@@ -8,6 +8,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.RemoteViews;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -159,7 +162,18 @@ final class Notifs {
             } else {
                 b.setShowWhen(false).setContentText("En pausa · " + Fmt.clock(it.optLong("elapsed")));
             }
-            b.addAction(button(c, running ? "Pausar" : "Reanudar", action(c, key, "toggle")));
+            // Desplegada: tiempo grande + Pausar, Vuelta, −10 s y +10 s (las acciones normales solo caben 3).
+            RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_chrono);
+            big.setTextViewText(R.id.n_title, it.optString("name"));
+            long shown = running ? now - it.optLong("start") : it.optLong("elapsed");
+            big.setChronometer(R.id.n_chr, SystemClock.elapsedRealtime() - Math.max(0, shown), null, running);
+            big.setTextViewText(R.id.n_toggle, running ? "Pausar" : "Reanudar");
+            big.setOnClickPendingIntent(R.id.n_toggle, action(c, key, "toggle"));
+            big.setViewVisibility(R.id.n_lap, running ? View.VISIBLE : View.GONE);
+            big.setOnClickPendingIntent(R.id.n_lap, action(c, key, "lap"));
+            big.setOnClickPendingIntent(R.id.n_minus, action(c, key, "minus10"));
+            big.setOnClickPendingIntent(R.id.n_plus, action(c, key, "plus10"));
+            b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomBigContentView(big);
         } else {
             String text;
             if ("t".equals(kind)) {

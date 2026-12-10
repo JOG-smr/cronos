@@ -88,7 +88,7 @@ input.f{width:100%;height:46px;font:16px Archivo,sans-serif;color:var(--ink);bac
 .btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .note{color:var(--mut);font-size:13px;margin:10px 0 0}
 .sec{font-size:15px;font-weight:600;color:var(--mut);margin:16px 2px 8px}
-.addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.addrow.addtop{margin:0 0 14px}
 .addrow .add{min-height:64px;flex-direction:row;gap:8px}
 .addrow .add span{font-size:24px}
 .stp{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -138,6 +138,23 @@ input.f{width:100%;height:46px;font:16px Archivo,sans-serif;color:var(--ink);bac
 .tag{font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;margin-left:6px}
 .tag.best{background:#1f9d6b22;color:#1f9d6b}.tag.worst{background:#d0342c22;color:#d0342c}
 /* estadísticas */
+.focus{position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.fhead{display:flex;align-items:center;gap:12px;font-size:19px}.fhead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fhead span{color:var(--mut);font-size:14px}
+.fx{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+.fbody{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:120px}
+.ftime{font:800 clamp(44px,15.5vw,132px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
+.ftime small{font-size:.4em;color:var(--c);letter-spacing:0}
+.flap{margin-top:12px;min-height:1.5em;color:var(--mut);font:600 18px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.fbtns{display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 0 6px;flex:none}
+.fbtns button{height:56px;min-width:68px;padding:0 12px;border-radius:28px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 15px Archivo,sans-serif;cursor:pointer;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.fbtns button svg{width:24px;height:24px;fill:currentColor}.fbtns button:disabled{opacity:.35;cursor:default}
+.fbtns .fmain{width:88px;height:88px;border-radius:50%;background:var(--c);border-color:var(--c);color:#fff}.fbtns .fmain svg{width:36px;height:36px}
+.flaps{list-style:none;margin:0;padding:0;height:28vh;flex:none;overflow-y:auto;font-variant-numeric:tabular-nums}
+.flaps li{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:9px 4px;border-top:1px solid var(--line);font-size:15px}.flaps li span{color:var(--mut)}
+.flaps li.best b{color:#1f9d6b}.flaps li.worst b{color:#e8402a}
+#list .tile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#list .tile.lift{box-shadow:0 10px 28px #0005;transition:box-shadow .15s}
+#list .tile.dragging{z-index:5;position:relative;opacity:.92;transition:none;cursor:grabbing}
 .stats{position:fixed;inset:0;background:var(--bg);z-index:8;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .stats .in{max-width:640px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 12px max(40px,env(safe-area-inset-bottom))}
 .stats h2{font-size:28px;line-height:1.1;margin:0}
@@ -309,6 +326,10 @@ button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var
     <ul class="grid" id="list"></ul>
   </section>
   <section id="paneT" hidden>
+    <div class="addrow addtop">
+      <button class="add" id="newT"><span>+</span>Temporizador</button>
+      <button class="add" id="newG"><span>+</span>Secuencia</button>
+    </div>
     <div class="quick" aria-label="Temporizador rápido">
       <div class="wheels" id="qWheels"></div>
       <div class="pre" id="qPre"></div>
@@ -319,27 +340,12 @@ button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var
     <ul class="list" id="glist"></ul>
     <h2 class="sec" id="tHead">Temporizadores</h2>
     <ul class="list" id="tlist"></ul>
-    <div class="addrow">
-      <button class="add" id="newT"><span>+</span>Temporizador</button>
-      <button class="add" id="newG"><span>+</span>Secuencia</button>
-    </div>
-    <p class="note" id="tNote">El aviso suena si la app está abierta. Con el móvil bloqueado se congela; al volver a abrirla verás qué temporizador terminó y a qué hora.</p>
-    <div class="setbox">
-      <p class="sec" style="margin:0 0 8px">Cómo avisar</p>
-      <div id="alMode">
-        <label class="sw"><input type="checkbox" id="optSnd"> Sonar</label>
-        <label class="sw"><input type="checkbox" id="optVib"> Vibrar</label>
-        <label class="sw" id="wlWrap"><input type="checkbox" id="wl"> Mantener la pantalla encendida</label>
-      </div>
-      <label class="sw" id="lockWrap"><input type="checkbox" id="optLock"> Mostrar en pantalla de bloqueo y notificaciones</label>
-      <button class="btn" id="moreSet" type="button" style="margin-top:6px;width:100%">Sonido, volumen y vibración…</button>
-    </div>
   </section>
   <p class="sync" id="sync">Guardado en este dispositivo</p>
 </main>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="alarm" id="alarm" hidden><div><div class="alclock" id="alClock" hidden></div><h2 id="alName"></h2><p id="alMsg"></p><button id="alStop" type="button">Parar</button><br><button id="alSnooze" class="ghost" type="button" hidden>Posponer</button></div></div>
-<div class="stats" id="stats" hidden></div><input type="file" id="impFile" accept="application/json,.json" hidden>
+<div class="stats" id="stats" hidden></div><div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="Cronómetro" hidden></div><input type="file" id="impFile" accept="application/json,.json" hidden>
 <div class="ctxbg" id="ctxbg" hidden></div><div class="ctx" id="ctx" role="menu" hidden></div>
 <div class="flash" id="flash" hidden></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="undo" type="button">Deshacer</button></div>
@@ -403,22 +409,28 @@ function toggle(t){
   else{if(S.excl)S.timers.forEach(o=>o!==t&&stop(o));t.run=Date.now()}
   commit();
 }
-function addLap(t){
-  if(!t.run)return;
-  const total=elapsed(t,false);t.laps=t.laps||[];
-  if(!t.laps.length)t.lapBase=Math.max(0,total-(Date.now()-t.run));
-  t.laps.push({d:Math.max(0,total-(t.lapBase||0)),at:total,ts:Date.now()});
+/* vuelta en el instante ts (ahora, o cuando se pulsó en la notificación) */
+function lapAt(t,ts){
+  if(!t.run)return false;
+  ts=Math.max(t.run,Math.min(ts,Date.now()));
+  const total=Math.max(0,elapsed(t,false)-(Date.now()-ts));t.laps=t.laps||[];
+  if(!t.laps.length)t.lapBase=Math.max(0,total-(ts-t.run));
+  t.laps.push({d:Math.max(0,total-(t.lapBase||0)),at:total,ts});
   if(t.laps.length>300)t.laps.shift();
-  t.lapBase=total;commit();
+  t.lapBase=total;return true;
+}
+function addLap(t){
+  if(!lapAt(t,Date.now()))return;commit();
   if(S.vib)try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
 }
-function adjChrono(t,d){
+function adjAt(t,d,ts){
   if(d<0)d=-Math.min(-d,elapsed(t,true),elapsed(t,false));
-  if(!d)return;
-  t.adj=t.adj||[];t.adj.push([Date.now(),d]);
+  if(!d)return false;
+  t.adj=t.adj||[];t.adj.push([ts,d]);
   if(t.adj.length>1000){const x=t.adj.shift();t.base=(t.base||0)+x[1]}
-  commit();
+  return true;
 }
+function adjChrono(t,d){if(adjAt(t,d,Date.now()))commit()}
 function addTimer(name){
   if(!name){let n=1;while(S.timers.some(t=>t.name==='Cronómetro '+n))n++;name='Cronómetro '+n}
   S.timers.push({id:uid(),name,color:COLORS[S.timers.length%COLORS.length],base:0,ses:[],run:null,goal:0});
@@ -438,6 +450,7 @@ function render(){
   $('#vTotal').setAttribute('aria-pressed',S.view!=='today');
   $('#excl').checked=!!S.excl;document.body.classList.toggle('cs',!!S.cs);
   paintMode();
+  if(FX)renderFocus();
   if(editing)return;
   renderCd();renderSeq();renderAl();renderW();
   const addBtn='<li style="display:contents"><button class="add" data-act="add" aria-label="Añadir cronómetro"><span>+</span>Añadir</button></li>';
@@ -502,9 +515,14 @@ function startInline(li,t){
   inp.addEventListener('keydown',e=>{if(e.key==='Enter')finish(true);if(e.key==='Escape')finish(false)});
   inp.addEventListener('blur',()=>finish(true));
 }
+/* un toque en el nombre o en el tiempo abre el cronómetro en grande; dos toques siguen sirviendo para editar */
+let focusT=null;
+const isSecondTap=k=>lastTap.id===k&&Date.now()-lastTap.t<400;
+function tapFocus(id){clearTimeout(focusT);focusT=setTimeout(()=>openFocus(id),400)}
 $('#list').addEventListener('click',e=>{
   const p=e.target.closest('[data-preset]');if(p){addTimer(p.dataset.preset);return}
-  const b=e.target.closest('[data-act]');if(!b)return;
+  const b=e.target.closest('[data-act]');
+  if(!b){const li=e.target.closest('.tile');if(li&&!e.target.closest('input'))openFocus(li.dataset.id);return}
   if(b.dataset.act==='add'){addTimer();return}
   const li=b.closest('.tile');if(!li)return;const t=find(li.dataset.id);if(!t)return;
   const a=b.dataset.act;
@@ -513,9 +531,56 @@ $('#list').addEventListener('click',e=>{
   else if(a==='adj')adjChrono(t,+b.dataset.d*1000);
   else if(a==='menu')openSheet('c',t.id,'main',null,b);
   else if(a==='del')delItem('c',t);
-  else if(a==='name')dblTap(li,t);
-  else if(a==='time')dblTime('c',t);
+  else if(a==='name'){if(isSecondTap('n'+t.id))clearTimeout(focusT);else tapFocus(t.id);dblTap(li,t)}
+  else if(a==='time'){if(isSecondTap('t'+t.id))clearTimeout(focusT);else tapFocus(t.id);dblTime('c',t)}
 });
+/* ---------- Mantener pulsado y arrastrar para cambiar el orden de los cronómetros ---------- */
+let DR=null,dragJust=0;
+function dragCancel(){if(!DR)return;clearTimeout(DR.timer);if(DR.li)DR.li.classList.remove('lift','dragging');if(DR.li)DR.li.style.transform='';if(DR.drag)editing=null;DR=null}
+$('#list').addEventListener('pointerdown',e=>{
+  if(e.button>0||editing)return;
+  const li=e.target.closest('.tile');if(!li||e.target.closest('input'))return;
+  dragCancel();
+  DR={li,id:li.dataset.id,sx:e.clientX,sy:e.clientY,pid:e.pointerId,touch:e.pointerType!=='mouse',armed:false,drag:false};
+  DR.timer=setTimeout(()=>{if(!DR)return;DR.armed=true;li.classList.add('lift');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},350);
+});
+addEventListener('pointermove',e=>{
+  if(!DR||e.pointerId!==DR.pid)return;
+  const dx=e.clientX-DR.sx,dy=e.clientY-DR.sy,far=Math.hypot(dx,dy);
+  if(!DR.armed){if(far>8)dragCancel();return}
+  if(!DR.drag){
+    if(far<6)return;
+    DR.drag=true;editing='drag';const r=DR.li.getBoundingClientRect();DR.gx=DR.sx-r.left;DR.gy=DR.sy-r.top;
+    DR.li.classList.add('dragging');try{DR.li.setPointerCapture(e.pointerId)}catch(_){}
+  }
+  dragMove(e.clientX,e.clientY);
+});
+function dragMove(x,y){
+  const li=DR.li;li.style.transform='none';
+  const tiles=[...document.querySelectorAll('#list .tile')];
+  const over=tiles.find(o=>{if(o===li)return false;const r=o.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
+  if(over){const a=tiles.indexOf(li),b=tiles.indexOf(over);over.parentNode.insertBefore(li,b<a?over:over.nextSibling)}
+  if(y<70)scrollBy(0,-12);else if(y>innerHeight-130)scrollBy(0,12);
+  const r=li.getBoundingClientRect();
+  li.style.transform='translate('+(x-DR.gx-r.left)+'px,'+(y-DR.gy-r.top)+'px)';
+}
+function dragEnd(e){
+  if(!DR||(e&&e.pointerId!==DR.pid))return;
+  const d=DR;clearTimeout(d.timer);
+  if(d.drag){
+    const ids=[...document.querySelectorAll('#list .tile')].map(x=>x.dataset.id);
+    d.li.classList.remove('lift','dragging');d.li.style.transform='';DR=null;editing=null;dragJust=Date.now();
+    S.timers.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));commit();return;
+  }
+  d.li.classList.remove('lift');DR=null;
+  /* en el móvil, mantener pulsado sin mover abre el menú (como antes) */
+  if(d.armed&&d.touch){dragJust=Date.now();openSheet('c',d.id,'main',null,{x:d.sx,y:d.sy})}
+}
+addEventListener('pointerup',dragEnd);
+addEventListener('pointercancel',e=>{if(DR&&e.pointerId===DR.pid){if(DR.drag)dragEnd(e);else dragCancel()}});
+document.addEventListener('touchmove',e=>{if(DR&&DR.armed)e.preventDefault()},{passive:false});
+$('#list').addEventListener('contextmenu',e=>{if(DR&&DR.touch){e.preventDefault();e.stopImmediatePropagation()}},true);
+$('#list').addEventListener('click',e=>{if(Date.now()-dragJust<450){e.preventDefault();e.stopImmediatePropagation()}},true);
 $('#vToday').addEventListener('click',()=>{S.view='today';saveLS();render()});
 $('#vTotal').addEventListener('click',()=>{S.view='total';saveLS();render()});
 $('#excl').addEventListener('change',e=>{
@@ -633,7 +698,7 @@ function renderSheet(){
       '<div class="row"><button class="btn" data-do="ipick:ringtone">Tono del móvil</button><button class="btn" data-do="ipick:file">Archivo de audio</button></div>'+
       '<button class="opt" data-do="iclear">Usar el sonido general</button></div><div class="row"><button class="btn dark" data-do="close">Listo</button></div>';
   }else if(v==='settings'){
-    h='<h3>Sonido y vibración</h3><div class="stg">'+
+    h='<h3>Ajustes</h3><div class="stg">'+modeHTML()+
       '<h4>Sonido de la alarma</h4>'+(NATIVE
         ?'<div class="cur">'+esc(S.soundName||'Predeterminado del móvil')+'</div><div class="row"><button class="btn" data-do="pick:ringtone">Tono del móvil</button><button class="btn" data-do="pick:file">Archivo de audio</button></div>'+(S.sound?'<button class="opt" data-do="sdefault">Usar el predeterminado</button>':'')
         :'<p>En la app de Android puedes elegir cualquier tono del móvil o un archivo de audio tuyo.</p>')+
@@ -812,7 +877,6 @@ async function fillPerms(){
       row(i.fullScreen,'Alarma a pantalla completa','fullscreen','Permitir')+row(i.battery,'Batería sin restricciones','battery','Quitar límite');
   }catch(e){}
 }
-$('#moreSet').addEventListener('click',()=>openSheet('app',null,'settings'));
 $('#ctx').addEventListener('click',onSheetClick);
 $('#ctxbg').addEventListener('pointerdown',e=>{e.preventDefault();closeSheet()});
 addEventListener('resize',()=>{if(sheet&&!$('#ctx').hidden)closeSheet()});
@@ -867,14 +931,18 @@ function tickCd(){
     li.querySelector('[data-mt]').style.width=Math.min(100,t.dur?left/t.dur*100:0)+'%';
   });
 }
+/* En la app de Android el aviso lo da el código nativo (suena aunque la app esté cerrada) y luego avisa a la app.
+   Si la app se adelantara a cambiar el estado, el nativo vería el paso ya avanzado y no sonaría nada:
+   por eso aquí solo se pone al día lo que lleva un rato vencido (por si el nativo no llegó a avisar). */
+const NGRACE=4000;
 function checkCd(){
-  const now=Date.now();let fired=null,changed=false;
+  const now=Date.now(),lim=now-(NATIVE?NGRACE:0);let fired=null,changed=false;
   S.cd.forEach(t=>{
-    if(!t.end||t.end>now)return;
+    if(!t.end||t.end>lim)return;
     const late=now-t.end;changed=true;
     if(t.rep){t.done=null;let e=t.end;while(e<=now){e+=t.dur;logDone('t',t)}t.end=e}
     else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}
-    if(late<(NATIVE?5000:60000))fired=t;
+    if(!NATIVE&&late<60000)fired=t;
   });
   if(changed){commit();updateWake()}
   if(fired)ring(fired);
@@ -920,11 +988,21 @@ async function updateWake(){
     else if(!want&&wake){await wake.release();wake=null}
   }catch(e){}
 }
-if(!('wakeLock' in navigator))$('#wlWrap').hidden=true;
-
-function paintMode(){$('#optSnd').checked=!!S.snd;$('#optVib').checked=!!S.vib;$('#wl').checked=!!S.keep;$('#optLock').checked=!!S.lock}
-$('#alMode').addEventListener('change',e=>{
+/* «Cómo avisar» vive en Ajustes (menú ⋮); las casillas solo existen mientras la hoja está abierta */
+function paintMode(){const c=(id,v)=>{const x=$('#'+id);if(x)x.checked=!!v};c('optSnd',S.snd);c('optVib',S.vib);c('wl',S.keep);c('optLock',S.lock)}
+function modeHTML(){
+  return '<h4>Cómo avisar</h4><div id="alMode">'+
+    '<label class="sw"><input type="checkbox" id="optSnd"'+(S.snd?' checked':'')+'> Sonar</label>'+
+    '<label class="sw"><input type="checkbox" id="optVib"'+(S.vib?' checked':'')+'> Vibrar</label>'+
+    (!NATIVE&&'wakeLock' in navigator?'<label class="sw"><input type="checkbox" id="wl"'+(S.keep?' checked':'')+'> Mantener la pantalla encendida</label>':'')+
+    (NATIVE?'':'<label class="sw"><input type="checkbox" id="optLock"'+(S.lock?' checked':'')+'> Mostrar en pantalla de bloqueo y notificaciones</label>'+
+      '<p class="note">En la demo web el aviso suena si la página está abierta. Con el móvil bloqueado se congela; al volver verás qué terminó y a qué hora.</p>')+
+    '</div>';
+}
+document.addEventListener('change',e=>{
+  if(!e.target.closest('#alMode'))return;
   unlockAudio();const id=e.target.id,on=e.target.checked;
+  if(id==='optLock'){setLock(on);return}
   if(id==='wl'){S.keep=on;if(on){S.snd=false;S.vib=false}}
   else{if(id==='optSnd')S.snd=on;else S.vib=on;if(on)S.keep=false}
   commit();paintMode();updateWake();
@@ -988,8 +1066,9 @@ function skipSeq(g){
 }
 function checkSeq(){
   const now=Date.now();let changed=false,stepEv=null,fin=null;
+  const lim=now-(NATIVE?NGRACE:0);
   S.seq.forEach(g=>{
-    while(g.end&&g.end<=now){const late=now-g.end;const r=advance(g);changed=true;if(r==='done')logDone('g',g);if(late<(NATIVE?5000:60000)){if(r==='done')fin=g;else stepEv=g}}
+    while(g.end&&g.end<=lim){const late=now-g.end;const r=advance(g);changed=true;if(r==='done')logDone('g',g);if(!NATIVE&&late<60000){if(r==='done')fin=g;else stepEv=g}}
   });
   if(changed){commit();updateWake()}
   if(fin)ring(fin,'Secuencia completada'+(fin.rounds>1?' ('+fin.rounds+' rondas)':''));
@@ -1035,7 +1114,7 @@ $('#appMenu').addEventListener('click',e=>{
   sheet={kind:'app',id:null,view:'app',at:{x:r.right,y:r.bottom,top:r.top,anchor:true}};
   const m=$('#ctx');m.style.setProperty('--c','var(--ink)');
   m.innerHTML=(S.tab==='a'&&S.alarms.length?(S.alarms.some(a=>a.on)?'<button class="opt" data-do="alloff">Desactivar todas las alarmas</button>':'<button class="opt" data-do="allon">Activar todas las alarmas</button>')+'<div class="sep"></div>':'')+
-    '<button class="opt" data-do="stats">Estadísticas</button><button class="opt" data-do="settings">Sonido y vibración</button>'+
+    '<button class="opt" data-do="stats">Estadísticas</button><button class="opt" data-do="settings">Ajustes</button>'+
     '<button class="opt" data-do="cs">Centésimas en el cronómetro <small>'+(S.cs?'Sí':'No')+'</small></button><div class="sep"></div>'+
     '<button class="opt" data-do="export">Guardar copia de seguridad</button><button class="opt" data-do="import">Restaurar copia</button><button class="opt" data-do="csv">Exportar sesiones (CSV)</button>'+
     (NATIVE?'':'<div class="sep"></div><button class="opt" data-do="lock">Pantalla de bloqueo <small>'+(S.lock?'Activada':'Desactivada')+'</small></button><button class="opt" data-do="getapp">Descargar la app de Android</button>')+
@@ -1095,6 +1174,46 @@ let ST={p:7,sel:'all'};
 function openStats(){$('#stats').hidden=false;document.body.style.overflow='hidden';try{history.pushState({stats:1},'')}catch(e){}renderStats()}
 function hideStats(){$('#stats').hidden=true;document.body.style.overflow=''}
 addEventListener('popstate',()=>{if(!$('#stats').hidden)hideStats()});
+/* ---------- Cronómetro en grande (un toque en el cronómetro) ---------- */
+let FX=null;
+function openFocus(id){
+  if(!find(id))return;FX=id;$('#focus').hidden=false;document.body.style.overflow='hidden';
+  try{history.pushState({focus:1},'')}catch(e){}
+  if(CN)CN.keepAwake({on:true}).catch(()=>{});
+  renderFocus();requestAnimationFrame(focusLoop);
+}
+function hideFocus(){FX=null;$('#focus').hidden=true;document.body.style.overflow='';if(CN)CN.keepAwake({on:false}).catch(()=>{})}
+function closeFocus(){if(history.state&&history.state.focus)history.back();else hideFocus()}
+addEventListener('popstate',()=>{if(FX)hideFocus()});
+const ms3=ms=>'.'+String(Math.floor(Math.max(0,ms))%1000).padStart(3,'0');
+function renderFocus(){
+  const t=find(FX);if(!t){hideFocus();return}
+  const f=$('#focus'),L=t.laps||[];f.style.setProperty('--c',t.color);
+  let best=-1,worst=-1;if(L.length>1){const ds=L.map(x=>x.d);best=ds.indexOf(Math.min(...ds));worst=ds.indexOf(Math.max(...ds))}
+  f.innerHTML='<div class="fhead"><button class="fx" data-f="close" aria-label="Cerrar">×</button><b>'+esc(t.name)+'</b><span>'+(S.view==='today'?'Hoy':'Total')+'</span></div>'+
+    '<div class="fbody"><div class="ftime" aria-live="off"><span id="fMain">0:00:00</span><small id="fMs">.000</small></div><div class="flap" id="fLap"></div></div>'+
+    '<ol class="flaps">'+L.map((x,j)=>'<li'+(j===best?' class="best"':j===worst?' class="worst"':'')+'><span>Vuelta '+(j+1)+'</span><b>'+fmt(x.d)+ms3(x.d)+'</b><span>'+fmt(x.at)+'</span></li>').reverse().join('')+'</ol>'+
+    '<div class="fbtns"><button data-f="adj" data-d="-10">−10 s</button>'+
+    '<button class="fmain" data-f="toggle" aria-label="'+(t.run?'Pausar':'Iniciar')+'">'+(t.run?ICON_PAUSE:ICON_PLAY)+'</button>'+
+    '<button data-f="lap" aria-label="Marcar vuelta"'+(t.run?'':' disabled')+'>'+ICON_FLAG+'</button><button data-f="adj" data-d="10">+10 s</button></div>';
+  tickFocus();
+}
+function tickFocus(){
+  const t=FX&&find(FX);if(!t)return;
+  const shown=S.view==='today'?elapsed(t,true):elapsed(t,false);
+  $('#fMain').textContent=fmt(shown);$('#fMs').textContent=ms3(shown);
+  const L=t.laps||[];$('#fLap').textContent=L.length?'Vuelta '+(L.length+1)+' · '+fmt(Math.max(0,elapsed(t,false)-(t.lapBase||0))):'';
+}
+function focusLoop(){if(!FX)return;if(!document.hidden)tickFocus();requestAnimationFrame(focusLoop)}
+$('#focus').addEventListener('click',e=>{
+  const b=e.target.closest('[data-f]');if(!b)return;const t=find(FX);if(!t)return;
+  const a=b.dataset.f;
+  if(a==='close')closeFocus();
+  else if(a==='toggle')toggle(t);
+  else if(a==='lap')addLap(t);
+  else if(a==='adj')adjChrono(t,+b.dataset.d*1000);
+});
+document.addEventListener('keydown',e=>{if(!FX)return;if(e.key==='Escape')closeFocus();else if(e.key===' '&&!e.target.closest('input,button')){e.preventDefault();const t=find(FX);if(t)toggle(t)}});
 function renderStats(){
   const el=$('#stats');
   if(ST.sel!=='all'&&!find(ST.sel))ST.sel='all';
@@ -1247,7 +1366,6 @@ async function setLock(on){
   }
   commit();paintMode();lockSync();
 }
-$('#optLock').addEventListener('change',e=>setLock(e.target.checked));
 document.addEventListener('pointerdown',()=>{if(S.lock&&lockItems().length)lockAudioOn()},{passive:true});
 setInterval(lockSync,1000);
 setInterval(()=>{checkCd();checkSeq();checkAl();tickCd();tickSeq();tick321();tickW()},250);
@@ -1546,9 +1664,14 @@ function applyAction(a){
   const k=String(a.key||'').slice(0,1),id=String(a.key||'').slice(2),ts=+a.ts||Date.now(),act=a.act;
   if(k==='c'){const t=find(id);if(!t)return false;
     if(act==='toggle'){if(t.run){stopAt(t,ts);t.np=true}else{if(S.excl)S.timers.forEach(o=>o!==t&&stopAt(o,ts));t.run=ts;t.np=false}}
+    else if(act==='lap')lapAt(t,ts);
+    else if(act==='plus10'||act==='minus10')adjAt(t,act==='plus10'?10000:-10000,ts);
     return true}
   if(k==='t'){const t=findCd(id);if(!t)return false;
-    if(t.end&&t.end<=ts){if(t.rep){let e=t.end;while(e<=ts)e+=t.dur;t.end=e}else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}}
+    const due=!!(t.end&&t.end<=ts);
+    if(due){if(t.rep){let e=t.end;while(e<=ts){e+=t.dur;logDone('t',t)}t.end=e}else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}}
+    /* el nativo acaba de hacer sonar este temporizador: con la app a la vista se enseña el aviso (el sonido ya lo da el nativo) */
+    if(act==='fired'){if(due&&!document.hidden&&Date.now()-ts<60000)ring(t);return true}
     if(act==='toggle'){if(t.done){t.done=null;t.end=ts+t.dur;t.left=null}else if(t.end){t.left=Math.max(1000,t.end-ts);t.end=null}else{t.end=ts+(t.left??t.dur);t.left=null}}
     else if(act==='plus1'||act==='snooze'){if(t.done||act==='snooze'){t.done=null;t.left=null;t.end=ts+60000}else if(t.end)t.end+=60000;else t.left=(t.left??t.dur)+60000}
     return true}
@@ -1558,7 +1681,9 @@ function applyAction(a){
     else if(act==='dismiss')dismissAl(a);
     return true}
   if(k==='g'){const g=findSeq(id);if(!g)return false;
-    while(g.end&&g.end<=ts){if(advance(g)==='done')logDone('g',g)}
+    let ev=null;
+    while(g.end&&g.end<=ts){ev=advance(g);if(ev==='done')logDone('g',g)}
+    if(act==='fired'){if(ev&&!document.hidden&&Date.now()-ts<60000){if(ev==='done')ring(g,'Secuencia completada'+(g.rounds>1?' ('+g.rounds+' rondas)':''));else stepAlert(g,true)}return true}
     if(act==='toggle'){if(g.done){g.done=null;g.si=0;g.ri=0;g.end=ts+g.steps[0].dur;g.left=null}else if(g.end){g.left=Math.max(1000,g.end-ts);g.end=null}else{g.end=ts+(g.left??g.steps[g.si||0].dur);g.left=null}}
     else if(act==='skip'&&!g.done){const paused=!g.end;g.end=ts;const r=advance(g);if(r==='done')logDone('g',g);else if(paused){g.left=Math.max(1000,g.end-ts);g.end=null}}
     return true}
@@ -1637,7 +1762,6 @@ function shortBeep(){
 /* ---- arranque ---- */
 if(NATIVE){
   document.documentElement.classList.add('native');
-  $('#wlWrap').hidden=true;$('#lockWrap').hidden=true;
   try{CN.addListener('actions',()=>pullActions())}catch(e){}
   CN.getInfo().then(i=>{if(i&&i.version)appVer=i.version;if(i&&typeof i.is24==='boolean'&&i.is24!==H24){H24=i.is24;render()}checkUpdate(false)}).catch(()=>{});
   pullActions().then(()=>nativeSync());
@@ -1647,7 +1771,6 @@ if(NATIVE){
   showUpd();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NATIVE)pullActions()});
-if(NATIVE)$('#tNote').hidden=true;
 $('#aNote').textContent=NATIVE?'Las alarmas suenan aunque la app esté cerrada o el móvil se reinicie. Mantén pulsada una alarma para saltar la próxima o duplicarla.':'En la demo web la alarma solo suena con esta página abierta. En la app de Android suena siempre, aunque el móvil esté bloqueado.';
 render();qShow();
 

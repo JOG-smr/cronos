@@ -213,6 +213,16 @@ final class Engine {
         boolean running = it.optBoolean("running");
         boolean done = it.optBoolean("done");
         if ("c".equals(kind)) {
+            // «lap» no cambia el tiempo: solo se apunta para que la app guarde la vuelta.
+            if ("plus10".equals(act) || "minus10".equals(act)) {
+                long d = "plus10".equals(act) ? 10000 : -10000;
+                if (running) {
+                    long shown = Math.max(0, now - it.optLong("start") + d);
+                    it.put("start", now - shown);
+                } else {
+                    it.put("elapsed", Math.max(0, it.optLong("elapsed") + d));
+                }
+            }
             if ("toggle".equals(act)) {
                 if (running) {
                     it.put("elapsed", Math.max(0, now - it.optLong("start")));

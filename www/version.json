@@ -1,8 +1,11 @@
 {
-  "version": "2.2.1",
+  "version": "2.2.2",
   "fecha": "2026-12-10",
   "novedades": [
-    "Las secuencias vuelven a sonar al cambiar de paso y al terminar, también con la app abierta",
-    "Los pasos muy cortos (1–3 s) ya no se saltan uno de más"
+    "Las secuencias y los temporizadores creados con «+» suenan en cada paso y al terminar, también con la app abierta (refuerzo del arreglo de la 2.2.1)",
+    "Toca un cronómetro para verlo en grande, con milésimas y vueltas",
+    "Notificación del cronómetro con Vuelta, −10 s y +10 s",
+    "Mantén pulsado un cronómetro y arrástralo para cambiar el orden",
+    "«Cómo avisar» pasa a ⋮ → Ajustes y los botones para añadir temporizadores, arriba"
   ]
 }
