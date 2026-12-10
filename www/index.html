@@ -541,8 +541,10 @@ $('#list').addEventListener('pointerdown',e=>{
   if(e.button>0||editing)return;
   const li=e.target.closest('.tile');if(!li||e.target.closest('input'))return;
   dragCancel();
-  DR={li,id:li.dataset.id,sx:e.clientX,sy:e.clientY,pid:e.pointerId,touch:e.pointerType!=='mouse',armed:false,drag:false};
-  DR.timer=setTimeout(()=>{if(!DR)return;DR.armed=true;li.classList.add('lift');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},350);
+  const touch=e.pointerType!=='mouse';
+  DR={li,id:li.dataset.id,sx:e.clientX,sy:e.clientY,pid:e.pointerId,touch,armed:!touch,drag:false,t0:Date.now()};
+  /* con ratón se arrastra al momento; con el dedo hace falta un toque corto mantenido (si no, no se podría desplazar la página) */
+  if(touch)DR.timer=setTimeout(()=>{if(!DR)return;DR.armed=true;li.classList.add('lift');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},200);
 });
 addEventListener('pointermove',e=>{
   if(!DR||e.pointerId!==DR.pid)return;
@@ -574,7 +576,7 @@ function dragEnd(e){
   }
   d.li.classList.remove('lift');DR=null;
   /* en el móvil, mantener pulsado sin mover abre el menú (como antes) */
-  if(d.armed&&d.touch){dragJust=Date.now();openSheet('c',d.id,'main',null,{x:d.sx,y:d.sy})}
+  if(d.armed&&d.touch&&Date.now()-d.t0>=500){dragJust=Date.now();openSheet('c',d.id,'main',null,{x:d.sx,y:d.sy})}
 }
 addEventListener('pointerup',dragEnd);
 addEventListener('pointercancel',e=>{if(DR&&e.pointerId===DR.pid){if(DR.drag)dragEnd(e);else dragCancel()}});
@@ -874,7 +876,10 @@ async function fillPerms(){
     const i=await CN.getInfo(),box=$('#perms');if(!box)return;
     const row=(ok,label,what,fix)=>'<div class="perm"><b>'+label+'</b>'+(ok?'<span class="ok">Activado</span>':'<button class="btn" data-do="perm:'+what+'">'+fix+'</button>')+'</div>';
     box.innerHTML=row(i.notifications,'Notificaciones','notif','Activar')+row(i.exact,'Alarmas exactas','exact','Permitir')+
-      row(i.fullScreen,'Alarma a pantalla completa','fullscreen','Permitir')+row(i.battery,'Batería sin restricciones','battery','Quitar límite');
+      row(i.fullScreen,'Alarma a pantalla completa','fullscreen','Permitir')+
+      row(i.overlay,'Alarma encima de otras apps (vídeos, juegos…)','overlay','Permitir')+
+      (typeof i.live==='boolean'?row(i.live,'Cronómetro en la pantalla de bloqueo (en directo)','live','Permitir'):'')+
+      row(i.battery,'Batería sin restricciones','battery','Quitar límite');
   }catch(e){}
 }
 $('#ctx').addEventListener('click',onSheetClick);
@@ -931,20 +936,23 @@ function tickCd(){
     li.querySelector('[data-mt]').style.width=Math.min(100,t.dur?left/t.dur*100:0)+'%';
   });
 }
-/* En la app de Android el aviso lo da el código nativo (suena aunque la app esté cerrada) y luego avisa a la app.
-   Si la app se adelantara a cambiar el estado, el nativo vería el paso ya avanzado y no sonaría nada:
-   por eso aquí solo se pone al día lo que lleva un rato vencido (por si el nativo no llegó a avisar). */
-const NGRACE=4000;
+/* Quién lleva el tiempo en la app de Android:
+   - con la app a la vista, esta app: avanza el paso al instante y sincroniza ya; al recibir el estado
+     nuevo, el nativo hace sonar el aviso (un solo sonido por cambio, con el sonido elegido);
+   - con la app oculta o cerrada, el nativo (suena con el móvil bloqueado); al volver, la app se pone al día. */
+const nativeOwns=()=>NATIVE&&document.hidden;
+function syncNow(){if(!CN)return;clearTimeout(nsT);doSync()}
 function checkCd(){
-  const now=Date.now(),lim=now-(NATIVE?NGRACE:0);let fired=null,changed=false;
+  if(nativeOwns())return;
+  const now=Date.now();let fired=null,changed=false;
   S.cd.forEach(t=>{
-    if(!t.end||t.end>lim)return;
+    if(!t.end||t.end>now)return;
     const late=now-t.end;changed=true;
     if(t.rep){t.done=null;let e=t.end;while(e<=now){e+=t.dur;logDone('t',t)}t.end=e}
     else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}
-    if(!NATIVE&&late<60000)fired=t;
+    if(late<(NATIVE?5000:60000))fired=t;
   });
-  if(changed){commit();updateWake()}
+  if(changed){commit();updateWake();syncNow()}
   if(fired)ring(fired);
 }
 function adjCount(t,d,full){
@@ -1065,12 +1073,13 @@ function skipSeq(g){
   commit();updateWake();
 }
 function checkSeq(){
+  if(nativeOwns())return;
   const now=Date.now();let changed=false,stepEv=null,fin=null;
-  const lim=now-(NATIVE?NGRACE:0);
+  /* si han vencido varios pasos a la vez (p. ej. al volver a la app) solo se avisa una vez */
   S.seq.forEach(g=>{
-    while(g.end&&g.end<=lim){const late=now-g.end;const r=advance(g);changed=true;if(r==='done')logDone('g',g);if(!NATIVE&&late<60000){if(r==='done')fin=g;else stepEv=g}}
+    while(g.end&&g.end<=now){const late=now-g.end;const r=advance(g);changed=true;if(r==='done')logDone('g',g);if(late<(NATIVE?5000:60000)){if(r==='done'){fin=g;stepEv=null}else if(fin!==g)stepEv=g}}
   });
-  if(changed){commit();updateWake()}
+  if(changed){commit();updateWake();syncNow()}
   if(fin)ring(fin,'Secuencia completada'+(fin.rounds>1?' ('+fin.rounds+' rondas)':''));
   else if(stepEv)stepAlert(stepEv,true);
 }
@@ -1591,7 +1600,14 @@ function offTxt(d){
   return (h?h+' h':'')+(m?(h?' ':'')+m+' min':'')+(d>0?' por delante':' por detrás');
 }
 function wallOf(tz,ts){const off=tzOff(tz,ts),w=new Date(ts+off*60000);return{off,h:w.getUTCHours(),m:w.getUTCMinutes(),s:w.getUTCSeconds(),day:Date.UTC(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate())}}
-let wShift=0;
+let wShift=0,wPick=null;
+const utcTxt=o=>'UTC'+(o<0?'−':'+')+Math.floor(Math.abs(o)/60)+(Math.abs(o)%60?':'+pad(Math.abs(o)%60):'');
+/* Al convertir, una ciudad donde ahora mismo es la hora elegida (primero las de la lista, luego cualquier zona) */
+function cityAt(off,now){
+  const key=off+'|'+Math.floor(now/60000);if(wPick&&wPick.key===key)return wPick.n;
+  const z=zones().find(z=>tzOff(z.tz,now)===off&&z.tz!=='UTC');
+  wPick={key,n:z?z.n:null};return wPick.n;
+}
 function renderW(){
   $('#wlist').innerHTML=S.cities.length?S.cities.map(c=>'<li class="wc" data-id="'+esc(c.id)+'"><div class="wn">'+esc(c.name)+'</div><div class="wd" data-wd></div><div class="wt" data-wt></div>'+
     '<button class="more" data-act="menu" aria-label="Opciones de '+esc(c.name)+'">⋯</button></li>').join('')
@@ -1603,7 +1619,9 @@ function tickW(){
   if(S.tab!=='w')return;
   const now=Date.now(),ts=now+wShift*60000,lo=wallOf(localTZ,ts),x=hm(lo.h,lo.m);
   $('#wNow').innerHTML=x.t+(wShift?'':'<span style="font-size:.5em;color:var(--mut)">:'+pad(lo.s)+'</span>')+(x.ap?'<small style="font-size:16px;margin-left:4px">'+x.ap+'</small>':'');
-  $('#wHereZ').textContent=' · '+(wShift?'hora elegida':'tu hora');
+  if(wShift){const off=tzOff(localTZ,now)+wShift,n=cityAt(off,now);
+    $('#wHere').textContent=n||utcTxt(off);$('#wHereZ').textContent=n?' · '+utcTxt(off):' · ninguna ciudad de la lista'}
+  else{$('#wHere').textContent=cityName(localTZ);$('#wHereZ').textContent=' · tu hora · '+utcTxt(lo.off)}
   $('#wShiftO').textContent=wShift?(wShift>0?'+':'−')+offTxt(Math.abs(wShift)).replace(' por delante','')+' · '+relDay(ts).toLowerCase():'Ahora';
   document.querySelectorAll('#wlist .wc').forEach(li=>{
     const c=S.cities.find(z=>z.id===li.dataset.id);if(!c)return;

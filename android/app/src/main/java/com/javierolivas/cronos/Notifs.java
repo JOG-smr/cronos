@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -78,6 +79,18 @@ final class Notifs {
             .putExtra("key", key)
             .putExtra("act", act);
         return PendingIntent.getBroadcast(c, (act + key).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * Android 16+: «notificación en directo» (Live Update). Sale como chip en la barra de estado y
+     * en la pantalla de bloqueo (en los móviles que lo admiten). Para que Android la acepte no puede
+     * llevar vista propia ni ser de color entero.
+     */
+    static void live(Notification.Builder b) {
+        if (Build.VERSION.SDK_INT < 36) return;
+        android.os.Bundle x = new android.os.Bundle();
+        x.putBoolean("android.requestPromotedOngoing", true); // Notification.EXTRA_REQUEST_PROMOTED_ONGOING
+        b.addExtras(x);
     }
 
     private static Notification.Action button(Context c, String label, PendingIntent pi) {
@@ -156,13 +169,24 @@ final class Notifs {
                 .setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setWhen(it.optLong("end"))
                 .setContentText("Alarma de las " + it.optString("label") + " pospuesta · suena a las " + Fmt.hhmm(it.optLong("end")));
             b.addAction(button(c, "Descartar", action(c, key, "dismiss")));
+            live(b);
         } else if ("c".equals(kind)) {
             if (running) {
                 b.setUsesChronometer(true).setShowWhen(true).setWhen(it.optLong("start")).setContentText("Cronómetro");
             } else {
                 b.setShowWhen(false).setContentText("En pausa · " + Fmt.clock(it.optLong("elapsed")));
             }
-            // Desplegada: tiempo grande + Pausar, Vuelta, −10 s y +10 s (las acciones normales solo caben 3).
+            if (Build.VERSION.SDK_INT >= 36) {
+                // En directo (pantalla de bloqueo) no admite vista propia y solo caben 3 botones:
+                // en marcha, Pausar · Vuelta · +10 s; en pausa, Reanudar · −10 s · +10 s.
+                b.addAction(button(c, running ? "Pausar" : "Reanudar", action(c, key, "toggle")));
+                if (running) b.addAction(button(c, "Vuelta", action(c, key, "lap")));
+                else b.addAction(button(c, "−10 s", action(c, key, "minus10")));
+                b.addAction(button(c, "+10 s", action(c, key, "plus10")));
+                live(b);
+                return b.build();
+            }
+            // Android 15 o anterior: desplegada con tiempo grande + Pausar, Vuelta, −10 s y +10 s.
             RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_chrono);
             big.setTextViewText(R.id.n_title, it.optString("name"));
             long shown = running ? now - it.optLong("start") : it.optLong("elapsed");
@@ -190,17 +214,23 @@ final class Notifs {
             b.addAction(button(c, running ? "Pausar" : "Reanudar", action(c, key, "toggle")));
             if ("t".equals(kind)) b.addAction(button(c, "+1 min", action(c, key, "plus1")));
             else b.addAction(button(c, "Siguiente paso", action(c, key, "skip")));
+            live(b);
         }
         return b.build();
     }
 
-    /** Notificación de la alarma sonando (con pantalla completa sobre el bloqueo). */
-    static Notification alarm(Context c, String key, String kind, String name, String color, String msg, boolean snooze, int snoozeMin) {
-        Intent full = new Intent(c, AlarmActivity.class)
+    /** Pantalla de alarma (AlarmActivity) con los datos del aviso. */
+    static Intent alarmIntent(Context c, String key, String kind, String name, String color, String msg, boolean snooze, int snoozeMin) {
+        return new Intent(c, AlarmActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra("key", key).putExtra("kind", kind).putExtra("name", name)
             .putExtra("color", color).putExtra("msg", msg)
             .putExtra("snooze", snooze).putExtra("snoozeMin", snoozeMin);
+    }
+
+    /** Notificación de la alarma sonando (con pantalla completa sobre el bloqueo). */
+    static Notification alarm(Context c, String key, String kind, String name, String color, String msg, boolean snooze, int snoozeMin) {
+        Intent full = alarmIntent(c, key, kind, name, color, msg, snooze, snoozeMin);
         PendingIntent fullPi = PendingIntent.getActivity(c, 11, full, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = new Notification.Builder(c, CH_ALARM)
             .setSmallIcon(R.drawable.ic_stat_cronos)
@@ -219,6 +249,7 @@ final class Notifs {
             b.addAction(button(c, "Parar", AlarmService.stopIntent(c)));
             if ("t".equals(kind)) b.addAction(button(c, "+1 min", action(c, key, "snooze")));
         }
+        live(b);
         return b.build();
     }
 

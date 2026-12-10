@@ -3,6 +3,8 @@ package com.javierolivas.cronos;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -13,6 +15,17 @@ public class AlarmReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         String key = intent.getStringExtra("key");
         if (key == null) return;
+        // Con la app a la vista, la app avanza el paso al instante y, al sincronizar, CronosPlugin
+        // lo hace sonar. Aquí solo se espera un poco por si la app no llegara a hacerlo.
+        if (MainActivity.visible && !intent.getBooleanExtra("late", false) && !key.startsWith("a:")) {
+            final Context app = c.getApplicationContext();
+            final Intent again = new Intent(intent).putExtra("late", true);
+            final PendingResult pr = goAsync();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                try { onReceive(app, again); } finally { pr.finish(); }
+            }, 1500);
+            return;
+        }
         String mode = null, msg = null;
         JSONObject fired = null;
         synchronized (Engine.class) {

@@ -140,6 +140,8 @@ public class CronosPlugin extends Plugin {
         r.put("notifications", nm != null && nm.areNotificationsEnabled());
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
         r.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+        r.put("overlay", Settings.canDrawOverlays(c));
+        if (Build.VERSION.SDK_INT >= 36) r.put("live", nm != null && nm.canPostPromotedNotifications());
         r.put("sdk", Build.VERSION.SDK_INT);
         r.put("is24", android.text.format.DateFormat.is24HourFormat(c));
         call.resolve(r);
@@ -165,6 +167,10 @@ public class CronosPlugin extends Plugin {
             i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
         } else if ("fullscreen".equals(what) && Build.VERSION.SDK_INT >= 34) {
             i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
+        } else if ("overlay".equals(what)) {
+            i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg);
+        } else if ("live".equals(what) && Build.VERSION.SDK_INT >= 36) {
+            i = new Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
         } else if ("battery".equals(what)) {
             i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
         } else if ("notifications".equals(what)) {

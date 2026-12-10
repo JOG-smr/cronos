@@ -1,16 +1,22 @@
 package com.javierolivas.cronos;
 
 import android.app.Notification;
+import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.PixelFormat;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.View;
+import android.view.WindowManager;
 import org.json.JSONObject;
 
 /** Hace sonar y vibrar la alarma aunque la app esté cerrada y el móvil bloqueado. */
@@ -110,6 +116,7 @@ public class AlarmService extends Service {
             handler.removeCallbacksAndMessages(null);
             if (cresc && player != null) handler.post(crescendo);
             handler.postDelayed(this::timeUp, ringMin * 60000L);
+            popUp(Notifs.alarmIntent(this, key, kind, name, color, msg, snooze, snoozeMin));
         } else {
             Notification n = Notifs.step(this, name, color, msg);
             if (!ringing) foreground(Notifs.STEP_ID, n);
@@ -126,6 +133,39 @@ public class AlarmService extends Service {
             }
         }
         return START_NOT_STICKY;
+    }
+
+    /**
+     * Con el móvil desbloqueado y en uso, Android enseña la alarma solo como aviso arriba.
+     * Si el usuario permite «Mostrar sobre otras apps», se abre a pantalla completa encima de
+     * lo que esté viendo (Android 15+ exige tener una ventana propia visible para hacerlo:
+     * se pone una mínima un momento). Bloqueado o con la pantalla apagada ya lo hace la notificación.
+     */
+    private void popUp(Intent full) {
+        if (MainActivity.visible || !Settings.canDrawOverlays(this)) return;
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if ((km != null && km.isKeyguardLocked()) || (pm != null && !pm.isInteractive())) return;
+        final WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        View dot = new View(this);
+        try {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(1, 1,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT);
+            wm.addView(dot, lp);
+        } catch (Exception e) {
+            dot = null;
+        }
+        try {
+            startActivity(full);
+        } catch (Exception ignored) {}
+        final View added = dot;
+        if (added != null) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                try { wm.removeView(added); } catch (Exception ignored) {}
+            }, 2000);
+        }
     }
 
     private void foreground(int id, Notification n) {

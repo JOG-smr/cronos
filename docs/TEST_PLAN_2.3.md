@@ -188,6 +188,12 @@ Para ganar tiempo, la mayoría usa alarmas **a +2 minutos**.
 | CR-04 | Notificación del cronómetro desplegada: Pausar, Vuelta, −10 s, +10 s con la **app cerrada** → abrir la app | La notificación se actualiza al momento; al abrir la app están la vuelta y los ajustes con su hora | FÍSICO | P1 |
 | CR-05 | Mantener pulsado un cronómetro y arrastrarlo (móvil y PC) | Cambia de sitio, la página no se desplaza mientras se arrastra y el orden se guarda al reabrir | FÍSICO, navegador | P1 |
 | CR-06 | Mantener pulsado sin mover (móvil) | Se abre el menú del cronómetro, como antes | FÍSICO, navegador | P2 |
+| CR-07 | Arrastrar un cronómetro con el ratón sin esperar | Se mueve al instante; un clic sin mover abre la vista grande | navegador | P2 |
+| CR-08 | Android 16+: cronómetro y temporizador en marcha, pantalla bloqueada | Aparecen como notificación «en directo» (chip / Now Bar en Samsung, si el fabricante lo admite) | FÍSICO | P1 |
+| TM-13 | **Regresión (vídeo del autor, 2026-12-10, v2.2.2):** secuencia 1 s + 2 s + 3 s, 2 rondas, app abierta | Cada paso cambia a su hora exacta (sin quedarse 4 s en 0:00); un solo sonido por cambio y uno solo al terminar | FÍSICO | **P0** |
+| AL-20 | Alarma o temporizador termina mientras se ve un vídeo en otra app, con «Mostrar sobre otras apps» permitido | Se abre a pantalla completa encima del vídeo; se descarta deslizando el botón ✕ | FÍSICO | P1 |
+| AL-21 | Lo mismo sin ese permiso | Aparece el aviso arriba (heads-up), como hasta ahora | FÍSICO | P2 |
+| WC-01 | Reloj mundial → Convertir hora a +4 h 45 min desde Madrid | Muestra «Katmandú · UTC+5:45» y su hora; sin ciudad posible, solo el UTC | navegador | P3 |
 
 ### BK — Copias de seguridad, restauración y corrupción de datos
 
