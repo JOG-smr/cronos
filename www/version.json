@@ -1,10 +1,8 @@
 {
-  "version": "2.2",
-  "fecha": "2026-12-06",
+  "version": "2.2.1",
+  "fecha": "2026-12-10",
   "novedades": [
-    "Temporizador rápido: elige horas, minutos y segundos con las ruedas y pulsa Iniciar",
-    "Pestañas abajo, al alcance del pulgar, con iconos",
-    "Volumen y subida progresiva propios para cada alarma",
-    "Las alarmas de una sola vez desactivadas ya no dicen «Mañana»"
+    "Las secuencias vuelven a sonar al cambiar de paso y al terminar, también con la app abierta",
+    "Los pasos muy cortos (1–3 s) ya no se saltan uno de más"
   ]
 }

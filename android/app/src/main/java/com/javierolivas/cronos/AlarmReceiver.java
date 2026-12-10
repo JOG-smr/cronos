@@ -20,7 +20,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             JSONArray items = Engine.items(st);
             JSONObject it = Engine.find(items, key);
             long now = System.currentTimeMillis();
-            if (it != null && it.optBoolean("running") && it.optLong("end") > 0 && it.optLong("end") <= now + 2000) {
+            if (it != null && it.optBoolean("running") && it.optLong("end") > 0 && it.optLong("end") <= now + 250) {
                 try {
                     String kind = it.optString("kind");
                     if ("a".equals(kind)) {

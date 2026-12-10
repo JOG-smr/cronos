@@ -29,6 +29,7 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Puente entre la app (JavaScript) y las funciones nativas de Android. */
@@ -60,14 +61,56 @@ public class CronosPlugin extends Plugin {
     public void sync(PluginCall call) {
         try {
             JSONObject data = new JSONObject(call.getData().toString());
+            java.util.List<Object[]> fire;
             synchronized (Engine.class) {
+                fire = missedRings(Store.state(getContext()), data);
                 Store.saveState(getContext(), data);
             }
             Engine.refresh(getContext());
+            for (Object[] f : fire) AlarmService.start(getContext(), (JSONObject) f[0], (String) f[1], (String) f[2]);
             call.resolve();
         } catch (Exception e) {
             call.reject("No se pudo sincronizar", e);
         }
+    }
+
+    /**
+     * Con la app abierta, JavaScript puede pasar de paso (o terminar) un poco antes de que llegue
+     * la alarma del sistema. Al sincronizar, ese estado nuevo «borraría» el aviso pendiente y no
+     * sonaría nada. Aquí se detecta: lo que estaba en marcha y ya había llegado a su fin, y ahora
+     * viene avanzado o terminado, suena desde aquí (una sola vez).
+     */
+    private static java.util.List<Object[]> missedRings(JSONObject old, JSONObject data) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        long now = System.currentTimeMillis();
+        JSONArray oi = Engine.items(old), ni = data.optJSONArray("items");
+        if (ni == null) ni = new JSONArray();
+        for (int i = 0; i < oi.length(); i++) {
+            JSONObject o = oi.optJSONObject(i);
+            if (o == null || !o.optBoolean("running")) continue;
+            String kind = o.optString("kind");
+            if (!"t".equals(kind) && !"g".equals(kind)) continue;
+            long end = o.optLong("end");
+            if (end <= 0 || end > now || now - end > 15000) continue;
+            JSONObject n = Engine.find(ni, o.optString("key"));
+            boolean advanced = n != null && n.optBoolean("running") && n.optLong("end") > end;
+            if (n != null && !advanced) continue; // pausado o reiniciado a mano
+            String mode = "full", msg;
+            if ("t".equals(kind)) {
+                msg = advanced ? "Se repite · próximo aviso a las " + Fmt.hhmm(n.optLong("end"))
+                    : "Se ha acabado el tiempo (" + Fmt.dur(Math.max(1000, o.optLong("dur"))) + ")";
+            } else if (advanced) {
+                int rounds = n.optInt("rounds");
+                mode = "step";
+                msg = "Ahora: " + Engine.stepName(n) + " (" + Fmt.dur(Engine.stepDur(n)) + ")"
+                    + (n.optInt("si") == 0 ? " · ronda " + (n.optInt("ri") + 1) + (rounds > 0 ? " de " + rounds : "") : "");
+            } else {
+                int rounds = o.optInt("rounds");
+                msg = "Secuencia completada" + (rounds > 1 ? " (" + rounds + " rondas)" : "");
+            }
+            out.add(new Object[] { advanced ? n : o, mode, msg });
+        }
+        return out;
     }
 
     @PluginMethod
