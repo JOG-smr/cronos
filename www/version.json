@@ -1,11 +1,11 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.3",
   "fecha": "2026-12-10",
   "novedades": [
-    "Las secuencias y los temporizadores creados con «+» suenan en cada paso y al terminar, también con la app abierta (refuerzo del arreglo de la 2.2.1)",
-    "Toca un cronómetro para verlo en grande, con milésimas y vueltas",
-    "Notificación del cronómetro con Vuelta, −10 s y +10 s",
-    "Mantén pulsado un cronómetro y arrástralo para cambiar el orden",
-    "«Cómo avisar» pasa a ⋮ → Ajustes y los botones para añadir temporizadores, arriba"
+    "Secuencias: cada paso cambia a su hora exacta y suena una sola vez (ya no se quedan en 0:00 ni suenan dos veces al terminar)",
+    "Alarma a pantalla completa encima de otras apps (actívalo en ⋮ → Ajustes) y se descarta deslizando",
+    "Android 16: cronómetro y temporizador «en directo» en la barra de estado y la pantalla de bloqueo",
+    "Convertir hora muestra una ciudad donde es esa hora y su UTC",
+    "Con el ratón, los cronómetros se arrastran al momento"
   ]
 }
