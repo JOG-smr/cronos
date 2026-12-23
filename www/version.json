@@ -1,11 +1,11 @@
 {
-  "version": "2.2.3",
-  "fecha": "2026-12-10",
+  "version": "2.2.4",
+  "fecha": "2026-12-23",
   "novedades": [
-    "Secuencias: cada paso cambia a su hora exacta y suena una sola vez (ya no se quedan en 0:00 ni suenan dos veces al terminar)",
-    "Alarma a pantalla completa encima de otras apps (actívalo en ⋮ → Ajustes) y se descarta deslizando",
-    "Android 16: cronómetro y temporizador «en directo» en la barra de estado y la pantalla de bloqueo",
-    "Convertir hora muestra una ciudad donde es esa hora y su UTC",
-    "Con el ratón, los cronómetros se arrastran al momento"
+    "La alarma sale a pantalla completa también con Cronos abierto",
+    "Formato de hora de 24 o 12 horas, a elegir en ⋮ → Ajustes",
+    "Convertir hora: marca y botón «Ahora» para volver a la hora actual",
+    "Ajustes: los permisos activados se pueden cambiar y cada botón lleva a su pantalla",
+    "«+1 min» funciona también cuando el temporizador acaba con la app abierta"
   ]
 }
