@@ -18,13 +18,16 @@ final class Store {
 
     static synchronized JSONObject state(Context c) {
         try {
-            return new JSONObject(prefs(c).getString("state", "{}"));
+            JSONObject s = new JSONObject(prefs(c).getString("state", "{}"));
+            Fmt.h12 = Engine.settings(s).optBoolean("h12", false);
+            return s;
         } catch (JSONException e) {
             return new JSONObject();
         }
     }
 
     static synchronized void saveState(Context c, JSONObject s) {
+        Fmt.h12 = Engine.settings(s).optBoolean("h12", false);
         prefs(c).edit().putString("state", s.toString()).commit();
     }
 

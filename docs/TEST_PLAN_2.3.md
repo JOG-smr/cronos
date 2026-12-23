@@ -274,3 +274,15 @@ Se copia una fila por prueba y ejecución. **Vacío = no ejecutada.**
 | Huawei (EMUI, sin Google) | Gestor de inicio | Fuera de alcance |
 
 **Criterio de salida de la 2.3:** todas las P0 y P1 en ✔ (o con un límite documentado y aceptado por el autor, como AC-03) en el Samsung y en los emuladores API 26, 33, 34 y 37, y todas las pruebas AUTO en verde en la CI.
+
+## Resultados del autor en su Samsung (v2.2.3, leídos el 2026-12-23 en Visto bueno)
+
+| Prueba | Resultado | Nota del autor |
+|---|---|---|
+| TM-13 | FUNCIONA | Secuencias a su hora y con un solo sonido |
+| AL-20 | FALLA en parte | Fuera de Cronos funciona; con Cronos abierto no sale a pantalla completa |
+| CR-08 | FALLA | «Permitir» lleva a la ficha de la app, no al ajuste; los permisos activados no se pueden quitar desde Ajustes |
+| WC-01 | FUNCIONA | Pide una forma fácil de volver a la hora actual |
+| CR-07 | FUNCIONA | |
+
+Corregido en el código después de estas pruebas y **pendiente de probar en el móvil**: AL-20 con la app abierta, CR-08 (pantallas de permisos), «+1 min» en la pantalla de alarma con la app abierta y formato 24 h en las notificaciones.

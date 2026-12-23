@@ -142,7 +142,12 @@ public class AlarmService extends Service {
      * se pone una mínima un momento). Bloqueado o con la pantalla apagada ya lo hace la notificación.
      */
     private void popUp(Intent full) {
-        if (MainActivity.visible || !Settings.canDrawOverlays(this)) return;
+        if (MainActivity.visible) {
+            // Con Cronos abierto no hace falta ningún permiso: se abre la misma pantalla de alarma.
+            try { startActivity(full); } catch (Exception ignored) {}
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) return;
         KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if ((km != null && km.isKeyguardLocked()) || (pm != null && !pm.isInteractive())) return;

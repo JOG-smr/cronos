@@ -1,6 +1,7 @@
 package com.javierolivas.cronos;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -45,6 +46,18 @@ public class AlarmActivity extends Activity {
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        build();
+    }
+
+    /** Suena otra alarma con esta pantalla ya abierta: se enseñan los datos de la nueva. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        build();
+    }
+
+    private void build() {
         final String key = getIntent().getStringExtra("key");
         String kind = getIntent().getStringExtra("kind");
         String name = getIntent().getStringExtra("name");

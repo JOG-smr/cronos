@@ -29,6 +29,10 @@ public class ActionReceiver extends BroadcastReceiver {
                     Store.saveState(c, st);
                     Engine.queue(c, key, act, now);
                 } catch (JSONException ignored) {}
+            } else if ("snooze".equals(act)) {
+                // Con la app abierta, un temporizador terminado ya no está en el estado nativo:
+                // el «+1 min» se deja apuntado para que lo aplique la app.
+                Engine.queue(c, key, act, now);
             }
         }
         if ("snooze".equals(act) || "dismiss".equals(act)) AlarmService.stop(c);

@@ -162,7 +162,10 @@ public class CronosPlugin extends Plugin {
         Context c = getContext();
         String what = call.getString("what", "app");
         Uri pkg = Uri.parse("package:" + c.getPackageName());
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        Intent notif = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
         Intent i;
+        Intent alt = null; // segunda opción si el fabricante no incluye la primera pantalla
         if ("exact".equals(what) && Build.VERSION.SDK_INT >= 31) {
             i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
         } else if ("fullscreen".equals(what) && Build.VERSION.SDK_INT >= 34) {
@@ -171,18 +174,25 @@ public class CronosPlugin extends Plugin {
             i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg);
         } else if ("live".equals(what) && Build.VERSION.SDK_INT >= 36) {
             i = new Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+            alt = notif;
         } else if ("battery".equals(what)) {
-            i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+            // Ya permitido: la petición no haría nada, así que se abre la lista donde se puede quitar.
+            boolean on = pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+            Intent list = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            i = on ? list : new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+            alt = list;
         } else if ("notifications".equals(what)) {
-            i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+            i = notif;
         } else {
             i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
         }
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            c.startActivity(i);
-        } catch (Exception e) {
-            c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+        for (Intent x : new Intent[] {i, alt, details}) {
+            if (x == null) continue;
+            try {
+                c.startActivity(x.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                break;
+            } catch (Exception ignored) {}
         }
         call.resolve();
     }

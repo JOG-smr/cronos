@@ -31,8 +31,11 @@ final class Fmt {
         return m + " min";
     }
 
+    /** Formato de hora elegido en Ajustes (lo rellena Store.state). */
+    static volatile boolean h12;
+
     static String hhmm(long ts) {
-        return new SimpleDateFormat("HH:mm", new Locale("es", "ES")).format(new Date(ts));
+        return new SimpleDateFormat(h12 ? "h:mm a" : "HH:mm", new Locale("es", "ES")).format(new Date(ts));
     }
 
     static int color(String hex) {

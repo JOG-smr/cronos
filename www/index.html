@@ -195,7 +195,7 @@ html.native main{padding-top:max(40px,env(safe-area-inset-top),var(--safe-area-i
 .rng output{font-variant-numeric:tabular-nums;color:var(--mut)}
 select.f{width:100%;height:44px;font:16px Archivo,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 10px}
 .perm{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;min-height:40px}
-.perm b{font-weight:600}.perm .ok{color:#1f9d6b;font-weight:600}.perm .btn{height:36px;padding:0 12px;font-size:14px}
+.perm b{font-weight:600}.perm .ok{display:block;color:#1f9d6b;font-weight:600;font-size:13px}.perm .btn{height:36px;padding:0 12px;font-size:14px}
 .hist{max-height:55vh;overflow:auto;display:grid;gap:2px;margin-bottom:8px}
 .hist .day{font-size:13px;color:var(--mut);margin:8px 0 2px}
 .hist .se{display:grid;grid-template-columns:1fr auto 36px;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:15px;padding:4px 0;border-top:1px solid var(--line)}
@@ -277,7 +277,10 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .wbig{font:800 clamp(34px,10vw,44px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .conv{display:grid;gap:2px;margin:0 2px 10px;font-size:14px;color:var(--mut)}
 .conv label{display:flex;justify-content:space-between}.conv output{color:var(--ink);font-weight:600}
-.conv input{width:100%;accent-color:var(--ink);height:28px}
+.conv input{width:100%;accent-color:var(--ink);height:28px;margin:0}
+.convnow{position:relative;justify-self:center;border:0;background:none;color:var(--mut);font:600 13px Archivo,sans-serif;height:36px;padding:4px 16px 0;cursor:pointer}
+.convnow::before{content:"";position:absolute;left:50%;top:-24px;width:2px;height:24px;margin-left:-1px;border-radius:1px;background:var(--mut);pointer-events:none}
+.convnow.on{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .wc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 6px 12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 8px;align-items:center;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wc .wn{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wc .wd{font-size:13px;color:var(--mut);grid-column:1}
@@ -311,7 +314,7 @@ button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var
   </section>
   <section id="paneW" hidden>
     <div class="wlocal"><div><b id="wHere"></b><span id="wHereZ"></span></div><div class="wbig" id="wNow"></div></div>
-    <div class="conv"><label for="wShift">Convertir hora <output id="wShiftO">Ahora</output></label><input type="range" id="wShift" min="-720" max="720" step="15" value="0"></div>
+    <div class="conv"><label for="wShift">Convertir hora <output id="wShiftO">Ahora</output></label><input type="range" id="wShift" min="-720" max="720" step="15" value="0"><button type="button" class="convnow" id="wReset" aria-label="Volver a la hora actual">Ahora</button></div>
     <ul class="list" id="wlist"></ul>
     <button class="add wide" id="newW"><span>+</span>Añadir ciudad</button>
   </section>
@@ -392,7 +395,7 @@ function fmtC(ms){return S.cs?fmt(ms)+'.'+pad(Math.floor(ms%1000/10)):fmt(ms)}
 function fmt(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return h+':'+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
 function fmtCd(ms){const s=Math.ceil(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(ss).padStart(2,'0')}
 const durTxt=ms=>{const m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):m?m+' min':Math.round(ms/1000)+' s'};
-const hhmm=ts=>new Date(ts).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+const hhmm=ts=>{const d=new Date(ts);return hmTxt(d.getHours(),d.getMinutes())};
 const ICON_PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const ICON_FLAG='<svg viewBox="0 0 24 24"><path d="M5 3h2v18H5zM8 4h11l-2.5 4L19 12H8z"/></svg>';
 const ICON_PAUSE='<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
@@ -700,7 +703,8 @@ function renderSheet(){
       '<div class="row"><button class="btn" data-do="ipick:ringtone">Tono del móvil</button><button class="btn" data-do="ipick:file">Archivo de audio</button></div>'+
       '<button class="opt" data-do="iclear">Usar el sonido general</button></div><div class="row"><button class="btn dark" data-do="close">Listo</button></div>';
   }else if(v==='settings'){
-    h='<h3>Ajustes</h3><div class="stg">'+modeHTML()+
+    h='<h3>Ajustes</h3><div class="stg"><label class="lbl">Formato de hora<select class="f" id="stHf">'+
+      [['','Como en el dispositivo ('+(sysH24?'13:00':'1:00 p. m.')+')'],['24','24 horas (13:00)'],['12','12 horas (1:00 p. m.)']].map(([v,n])=>'<option value="'+v+'"'+((S.hf||'')===v?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+modeHTML()+
       '<h4>Sonido de la alarma</h4>'+(NATIVE
         ?'<div class="cur">'+esc(S.soundName||'Predeterminado del móvil')+'</div><div class="row"><button class="btn" data-do="pick:ringtone">Tono del móvil</button><button class="btn" data-do="pick:file">Archivo de audio</button></div>'+(S.sound?'<button class="opt" data-do="sdefault">Usar el predeterminado</button>':'')
         :'<p>En la app de Android puedes elegir cualquier tono del móvil o un archivo de audio tuyo.</p>')+
@@ -866,6 +870,7 @@ $('#sheet').addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='stCresc')S.cresc=e.target.checked;
   else if(id==='stRing')S.ringMin=+e.target.value;
+  else if(id==='stHf'){S.hf=e.target.value;setH24()}
   else if(id==='stB321')S.b321=e.target.checked;
   else if(id==='stVol'||id==='stVib'){if(CN)CN.preview({uri:S.sound||'',vol:S.vol??100,vibPct:S.vibPct??80,snd:id==='stVol'}).catch(()=>{});else if(id==='stVib')try{navigator.vibrate&&navigator.vibrate(150)}catch(_){}}
   else return;
@@ -874,11 +879,13 @@ $('#sheet').addEventListener('change',e=>{
 async function fillPerms(){
   try{
     const i=await CN.getInfo(),box=$('#perms');if(!box)return;
-    const row=(ok,label,what,fix)=>'<div class="perm"><b>'+label+'</b>'+(ok?'<span class="ok">Activado</span>':'<button class="btn" data-do="perm:'+what+'">'+fix+'</button>')+'</div>';
-    box.innerHTML=row(i.notifications,'Notificaciones','notif','Activar')+row(i.exact,'Alarmas exactas','exact','Permitir')+
+    const row=(ok,label,what,fix,fijo)=>'<div class="perm"><b>'+label+(ok?'<span class="ok">Activado</span>':'')+'</b>'+(ok&&fijo?'':'<button class="btn" data-do="perm:'+what+'">'+(ok?'Cambiar':fix)+'</button>')+'</div>';
+    /* desde Android 13 el permiso de alarmas exactas lo da el sistema y no se puede quitar */
+    box.innerHTML=row(i.notifications,'Notificaciones','notif','Activar')+row(i.exact,'Alarmas exactas','exact','Permitir',i.sdk<31||i.sdk>=33)+
       row(i.fullScreen,'Alarma a pantalla completa','fullscreen','Permitir')+
       row(i.overlay,'Alarma encima de otras apps (vídeos, juegos…)','overlay','Permitir')+
-      (typeof i.live==='boolean'?row(i.live,'Cronómetro en la pantalla de bloqueo (en directo)','live','Permitir'):'')+
+      (typeof i.live==='boolean'?row(i.live,'Cronómetro en la pantalla de bloqueo (en directo)','live','Permitir')+
+        '<p class="note">Busca «Notificaciones en directo» en la pantalla que se abre. En Samsung puede hacer falta además activar «Notificaciones en directo para todas las aplicaciones» en las opciones de desarrollador; depende de la versión de One UI.</p>':'')+
       row(i.battery,'Batería sin restricciones','battery','Quitar límite');
   }catch(e){}
 }
@@ -981,7 +988,7 @@ function ring(t,msg){
   const a=$('#alarm');a.style.setProperty('--c',t.color);
   $('#alName').textContent=t.name;
   $('#alMsg').textContent=msg?msg:t.rep&&t.end?'Siguiente aviso a las '+hhmm(t.end):'Se ha acabado el tiempo ('+durTxt(t.dur)+')';
-  if(NATIVE){if(!document.hidden){a.hidden=false;ringStop=setTimeout(stopRing,60000)}return}
+  if(NATIVE)return; /* en Android la pantalla de alarma es la nativa (AlarmActivity), también con la app abierta */
   a.hidden=false;beep();ringT=setInterval(beep,1200);ringStop=setTimeout(stopRing,60000);
   notify(t.name,$('#alMsg').textContent,true);
 }
@@ -1381,6 +1388,10 @@ setInterval(()=>{checkCd();checkSeq();checkAl();tickCd();tickSeq();tick321();tic
 setInterval(()=>{headSet();if(S.tab==='a'&&!editing&&!sheet)renderAl()},20000);
 /* ================= Alarmas ================= */
 let H24=true;try{const hc=new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions();H24=hc.hourCycle?/h2[34]/.test(hc.hourCycle):!hc.hour12}catch(e){}
+/* Formato de hora: el del dispositivo, salvo que se elija 24 h o 12 h en Ajustes */
+let sysH24=H24;
+function setH24(){H24=S.hf==='24'?true:S.hf==='12'?false:sysH24}
+setH24();
 const WDS3=['dom','lun','mar','mié','jue','vie','sáb'],MON3=['ene','feb','mar','abr','may','jun','jul','ago','sept','oct','nov','dic'];
 const AL_COLOR='#2f6fe4';
 const findAl=id=>S.alarms.find(a=>a.id===id);
@@ -1622,6 +1633,7 @@ function tickW(){
   if(wShift){const off=tzOff(localTZ,now)+wShift,n=cityAt(off,now);
     $('#wHere').textContent=n||utcTxt(off);$('#wHereZ').textContent=n?' · '+utcTxt(off):' · ninguna ciudad de la lista'}
   else{$('#wHere').textContent=cityName(localTZ);$('#wHereZ').textContent=' · tu hora · '+utcTxt(lo.off)}
+  const wl=wallOf(localTZ,now);$('#wReset').textContent='Ahora · '+hmTxt(wl.h,wl.m);$('#wReset').classList.toggle('on',!!wShift);
   $('#wShiftO').textContent=wShift?(wShift>0?'+':'−')+offTxt(Math.abs(wShift)).replace(' por delante','')+' · '+relDay(ts).toLowerCase():'Ahora';
   document.querySelectorAll('#wlist .wc').forEach(li=>{
     const c=S.cities.find(z=>z.id===li.dataset.id);if(!c)return;
@@ -1632,7 +1644,8 @@ function tickW(){
   });
 }
 $('#wShift').addEventListener('input',e=>{wShift=+e.target.value;tickW()});
-$('#wShift').addEventListener('dblclick',e=>{wShift=0;e.target.value=0;tickW()});
+function wBack(){wShift=0;$('#wShift').value=0;tickW()}
+$('#wShift').addEventListener('dblclick',wBack);$('#wReset').addEventListener('click',wBack);
 $('#wlist').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const li=b.closest('.wc');if(li&&b.dataset.act==='menu')openSheet('w',li.dataset.id,'main',null,b)});
 $('#newW').addEventListener('click',()=>openSheet('w',null,'wadd',{q:'',res:[]}));
 function searchW(q){
@@ -1654,7 +1667,7 @@ function verCmp(a,b){const x=String(a).split('.').map(Number),y=String(b).split(
 let nsT=null;
 function nativeSync(){if(!CN)return;clearTimeout(nsT);nsT=setTimeout(doSync,250)}
 function chronoShown(t){return S.view==='today'?elapsed(t,true):elapsed(t,false)}
-function nativeSettings(){return{snd:!!S.snd,vib:!!S.vib,vol:S.vol??100,vibPct:S.vibPct??80,cresc:!!S.cresc,ringMin:S.ringMin||1,sound:S.sound||''}}
+function nativeSettings(){return{snd:!!S.snd,vib:!!S.vib,vol:S.vol??100,vibPct:S.vibPct??80,cresc:!!S.cresc,ringMin:S.ringMin||1,sound:S.sound||'',h12:!H24}}
 async function doSync(){
   if(!CN)return;
   try{
@@ -1781,14 +1794,14 @@ function shortBeep(){
 if(NATIVE){
   document.documentElement.classList.add('native');
   try{CN.addListener('actions',()=>pullActions())}catch(e){}
-  CN.getInfo().then(i=>{if(i&&i.version)appVer=i.version;if(i&&typeof i.is24==='boolean'&&i.is24!==H24){H24=i.is24;render()}checkUpdate(false)}).catch(()=>{});
+  CN.getInfo().then(i=>{if(i&&i.version)appVer=i.version;if(i&&typeof i.is24==='boolean'&&i.is24!==sysH24){sysH24=i.is24;setH24();render();nativeSync()}checkUpdate(false)}).catch(()=>{});
   pullActions().then(()=>nativeSync());
   if(!S.askedNotif){S.askedNotif=true;saveLS();CN.requestNotifications().catch(()=>{})}
 }else{
   fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(v=>{appVer=String(v.version)}).catch(()=>{});
   showUpd();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NATIVE)pullActions()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NATIVE){pullActions();if($('#perms'))fillPerms()}});
 $('#aNote').textContent=NATIVE?'Las alarmas suenan aunque la app esté cerrada o el móvil se reinicie. Mantén pulsada una alarma para saltar la próxima o duplicarla.':'En la demo web la alarma solo suena con esta página abierta. En la app de Android suena siempre, aunque el móvil esté bloqueado.';
 render();qShow();
 
