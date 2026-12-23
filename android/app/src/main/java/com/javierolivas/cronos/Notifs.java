@@ -6,6 +6,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
@@ -93,6 +97,42 @@ final class Notifs {
         b.addExtras(x);
     }
 
+    /** Icono de cada tipo: cronómetro, reloj de arena (temporizador), lista (secuencia) y campana (alarma). */
+    private static int iconFor(String kind) {
+        if ("a".equals(kind)) return R.drawable.ic_stat_alarma;
+        if ("t".equals(kind)) return R.drawable.ic_stat_temporizador;
+        if ("g".equals(kind)) return R.drawable.ic_stat_secuencia;
+        return R.drawable.ic_stat_cronos;
+    }
+
+    private static String kindName(String kind) {
+        if ("a".equals(kind)) return "Alarma";
+        if ("t".equals(kind)) return "Temporizador";
+        if ("g".equals(kind)) return "Secuencia";
+        return "Cronómetro";
+    }
+
+    /**
+     * Pone el icono del tipo. Algunos móviles (Samsung) enseñan el icono de la app en vez del pequeño,
+     * así que va también en grande, en un círculo con el color del elemento, y con el tipo en la cabecera.
+     */
+    private static Notification.Builder typed(Context c, Notification.Builder b, String kind, int color) {
+        b.setSmallIcon(iconFor(kind)).setSubText(kindName(kind));
+        Drawable d = c.getDrawable(iconFor(kind));
+        if (d != null) {
+            int size = Math.round(48 * c.getResources().getDisplayMetrics().density), in = size / 5;
+            Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bmp);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(color);
+            cv.drawCircle(size / 2f, size / 2f, size / 2f, p);
+            d.setBounds(in, in, size - in, size - in);
+            d.draw(cv);
+            b.setLargeIcon(bmp);
+        }
+        return b;
+    }
+
     private static Notification.Action button(Context c, String label, PendingIntent pi) {
         return new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat_cronos), label, pi).build();
     }
@@ -153,8 +193,7 @@ final class Notifs {
         String key = it.optString("key");
         String kind = it.optString("kind");
         boolean running = it.optBoolean("running");
-        Notification.Builder b = new Notification.Builder(c, CH_ACTIVE)
-            .setSmallIcon(R.drawable.ic_stat_cronos)
+        Notification.Builder b = typed(c, new Notification.Builder(c, CH_ACTIVE), kind, Fmt.color(it.optString("color")))
             .setColor(Fmt.color(it.optString("color")))
             .setContentTitle(it.optString("name"))
             .setGroup(GROUP)
@@ -172,7 +211,7 @@ final class Notifs {
             live(b);
         } else if ("c".equals(kind)) {
             if (running) {
-                b.setUsesChronometer(true).setShowWhen(true).setWhen(it.optLong("start")).setContentText("Cronómetro");
+                b.setUsesChronometer(true).setShowWhen(true).setWhen(it.optLong("start")).setContentText("En marcha");
             } else {
                 b.setShowWhen(false).setContentText("En pausa · " + Fmt.clock(it.optLong("elapsed")));
             }
@@ -201,7 +240,7 @@ final class Notifs {
         } else {
             String text;
             if ("t".equals(kind)) {
-                text = "Temporizador · " + Fmt.dur(it.optLong("dur")) + (it.optBoolean("rep") ? " · se repite" : "");
+                text = Fmt.dur(it.optLong("dur")) + (it.optBoolean("rep") ? " · se repite" : "");
             } else {
                 int rounds = it.optInt("rounds");
                 text = Engine.stepName(it) + " · ronda " + (it.optInt("ri") + 1) + (rounds > 0 ? " de " + rounds : "");
@@ -232,8 +271,7 @@ final class Notifs {
     static Notification alarm(Context c, String key, String kind, String name, String color, String msg, boolean snooze, int snoozeMin) {
         Intent full = alarmIntent(c, key, kind, name, color, msg, snooze, snoozeMin);
         PendingIntent fullPi = PendingIntent.getActivity(c, 11, full, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = new Notification.Builder(c, CH_ALARM)
-            .setSmallIcon(R.drawable.ic_stat_cronos)
+        Notification.Builder b = typed(c, new Notification.Builder(c, CH_ALARM), kind, Fmt.color(color))
             .setColor(Fmt.color(color))
             .setContentTitle(name)
             .setContentText(msg)
@@ -255,8 +293,7 @@ final class Notifs {
 
     /** Aviso corto al cambiar de paso en una secuencia. */
     static Notification step(Context c, String name, String color, String msg) {
-        return new Notification.Builder(c, CH_STEP)
-            .setSmallIcon(R.drawable.ic_stat_cronos)
+        return typed(c, new Notification.Builder(c, CH_STEP), "g", Fmt.color(color))
             .setColor(Fmt.color(color))
             .setContentTitle(name)
             .setContentText(msg)
@@ -272,8 +309,7 @@ final class Notifs {
         NotificationManager nm = nm(c);
         if (nm == null) return;
         channels(c);
-        Notification n = new Notification.Builder(c, CH_INFO)
-            .setSmallIcon(R.drawable.ic_stat_cronos)
+        Notification n = typed(c, new Notification.Builder(c, CH_INFO), it.optString("kind"), Fmt.color(it.optString("color")))
             .setColor(Fmt.color(it.optString("color")))
             .setContentTitle(it.optString("name"))
             .setContentText(msg)

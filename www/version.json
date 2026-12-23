@@ -1,8 +1,8 @@
 {
-  "version": "2.2.5",
-  "fecha": "2026-12-23",
+  "version": "2.2.6",
+  "fecha": "2026-12-24",
   "novedades": [
-    "Las ruedas de horas, minutos y segundos dan la vuelta: después de 59 viene 00",
-    "Ajustes: los botones de los permisos se adaptan al texto y ya no se cortan"
+    "Aviso en pantalla al añadir, duplicar, eliminar o recuperar cualquier elemento, y lo nuevo se resalta",
+    "Notificaciones con un icono distinto para cronómetros, temporizadores, secuencias y alarmas"
   ]
 }
