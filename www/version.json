@@ -1,11 +1,8 @@
 {
-  "version": "2.2.4",
+  "version": "2.2.5",
   "fecha": "2026-12-23",
   "novedades": [
-    "La alarma sale a pantalla completa también con Cronos abierto",
-    "Formato de hora de 24 o 12 horas, a elegir en ⋮ → Ajustes",
-    "Convertir hora: marca y botón «Ahora» para volver a la hora actual",
-    "Ajustes: los permisos activados se pueden cambiar y cada botón lleva a su pantalla",
-    "«+1 min» funciona también cuando el temporizador acaba con la app abierta"
+    "Las ruedas de horas, minutos y segundos dan la vuelta: después de 59 viene 00",
+    "Ajustes: los botones de los permisos se adaptan al texto y ya no se cortan"
   ]
 }
