@@ -62,11 +62,14 @@ jobs:
 
       - name: Probar la lógica de Android
         working-directory: android
-        env:
-          CRONOS_KEYSTORE_PASSWORD: ${{ secrets.CRONOS_KEYSTORE_PASSWORD }}
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace
+          # Las pruebas unitarias solo existen en «debug» (AGP 9). Si fallan, el motivo sale como aviso del trabajo.
+          ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee pruebas.log || {
+            grep -E "error:|FAILED|went wrong|AssertionError|not found" -A2 pruebas.log | head -15 | sed 's/^/::error::/'
+            exit 1
+          }
 
       - name: Compilar APK firmada
         if: steps.ks.outputs.signed == '1'
