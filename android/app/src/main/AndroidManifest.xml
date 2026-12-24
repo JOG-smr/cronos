@@ -47,6 +47,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
+            android:directBootAware="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:taskAffinity=""
@@ -54,14 +55,17 @@
 
         <service
             android:name=".AlarmService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <receiver android:name=".AlarmReceiver" android:exported="false" />
-        <receiver android:name=".ActionReceiver" android:exported="false" />
+        <!-- directBootAware: funcionan tras un reinicio aunque el móvil aún no se haya desbloqueado -->
+        <receiver android:name=".AlarmReceiver" android:directBootAware="true" android:exported="false" />
+        <receiver android:name=".ActionReceiver" android:directBootAware="true" android:exported="false" />
 
-        <receiver android:name=".BootReceiver" android:exported="true">
+        <receiver android:name=".BootReceiver" android:directBootAware="true" android:exported="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />

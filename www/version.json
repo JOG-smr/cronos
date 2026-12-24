@@ -1,9 +1,9 @@
 {
-  "version": "2.2.7",
+  "version": "2.2.8",
   "fecha": "2026-12-24",
   "novedades": [
-    "Restaurar una copia es más seguro: se revisa todo antes de aceptarlo y se puede deshacer durante 30 días",
-    "Copia automática diaria: si los datos se dañan, se recuperan solos y el original se conserva",
-    "Aviso si no queda espacio para guardar"
+    "Las alarmas se reponen al reiniciar el móvil, aunque aún no lo hayas desbloqueado",
+    "Al cambiar de zona horaria o de hora, las alarmas suenan a la hora local correcta",
+    "Sonido de reserva: si tu tono no está disponible, la alarma suena igualmente"
   ]
 }

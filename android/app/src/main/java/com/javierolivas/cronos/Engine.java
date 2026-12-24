@@ -6,10 +6,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -60,27 +60,59 @@ final class Engine {
 
     /** Próxima vez que suena una alarma que se repite, después de «after». 0 si no se repite. */
     static long nextOccurrence(JSONObject it, long after) {
+        boolean[] days = days(it);
+        return days == null ? 0
+            : Horario.nextDay(days, it.optInt("h"), it.optInt("m"), it.optLong("skip"), after, TimeZone.getDefault());
+    }
+
+    /** Días en que se repite (0 = domingo), o null si es de una sola vez. */
+    private static boolean[] days(JSONObject it) {
         JSONArray days = it.optJSONArray("days");
-        if (days == null || days.length() == 0) return 0;
+        if (days == null || days.length() == 0) return null;
         boolean[] on = new boolean[7];
         for (int i = 0; i < days.length(); i++) {
             int d = days.optInt(i, -1);
             if (d >= 0 && d < 7) on[d] = true;
         }
-        long skip = it.optLong("skip");
-        int h = it.optInt("h"), m = it.optInt("m");
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(after);
-        for (int i = 0; i < 22; i++) {
-            c.set(Calendar.HOUR_OF_DAY, h);
-            c.set(Calendar.MINUTE, m);
-            c.set(Calendar.SECOND, 0);
-            c.set(Calendar.MILLISECOND, 0);
-            long t = c.getTimeInMillis();
-            if (t > after && on[c.get(Calendar.DAY_OF_WEEK) - 1] && t > skip) return t;
-            c.add(Calendar.DAY_OF_MONTH, 1);
-        }
-        return 0;
+        return on;
+    }
+
+    /**
+     * Un despertador va con la hora del reloj, no con un instante fijo. Si el móvil ha cambiado de zona desde que
+     * se calcularon (o se ha cambiado el reloj, «clock»), se vuelve a calcular cuándo suena cada uno.
+     */
+    static boolean retime(JSONObject st, JSONArray items, long now, boolean clock) {
+        TimeZone to = TimeZone.getDefault();
+        String old = st.optString("tz");
+        boolean moved = !old.equals(to.getID());
+        if (!moved && !clock) return false;
+        try {
+            st.put("tz", to.getID());
+            TimeZone from = moved ? Horario.zone(old) : null;
+            boolean zone = old.length() > 0 && moved && (from == null || !from.hasSameRules(to));
+            if (!zone && !clock) return true;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject it = items.optJSONObject(i);
+                if (it == null || !"a".equals(it.optString("kind"))) continue;
+                long skip = it.optLong("skip");
+                if (zone && from != null && skip > 0) it.put("skip", Horario.sameWall(skip, from, to));
+                long end = it.optLong("end");
+                if (!it.optBoolean("running") || it.optBoolean("snoozed") || end <= 0) continue;
+                // La que está a punto de sonar, o llega un poco tarde, se deja sonar.
+                if (end <= now && (!zone || now - end < 10 * 60000L)) continue;
+                boolean[] days = days(it);
+                if (!zone && days == null) continue;
+                if (days == null && !it.has("date")) {
+                    // Guardada por una versión anterior: no se sabe si tenía fecha, así que conserva su día.
+                    if (from != null) it.put("end", Horario.sameWall(end, from, to));
+                    continue;
+                }
+                long t = Horario.retime(days, it.optString("date"), it.optInt("h"), it.optInt("m"),
+                    it.optLong("skip"), it.optLong("firedAt"), now, to);
+                if (t > 0) it.put("end", t);
+            }
+        } catch (JSONException ignored) {}
+        return true;
     }
 
     static boolean canSnooze(JSONObject it) {
@@ -92,6 +124,7 @@ final class Engine {
     static void fireAlarm(JSONObject it, long now) throws JSONException {
         if (!it.optBoolean("snoozed")) it.put("snoozeN", 0);
         it.put("snoozed", false);
+        it.put("firedAt", now);
         long next = nextOccurrence(it, now + 1000);
         if (next > 0) it.put("end", next);
         else finish(it, now);
@@ -104,20 +137,23 @@ final class Engine {
             a.put("key", key);
             a.put("act", act);
             a.put("ts", ts);
+            // Para que la app sepa si el móvil estaba en otra zona al pasar esto.
+            a.put("off", TimeZone.getDefault().getOffset(ts) / 60000);
             Store.queue(c, a);
         } catch (JSONException ignored) {}
     }
 
     static void refresh(Context c) {
-        refresh(c, false);
+        refresh(c, false, false);
     }
 
-    /** Pone al día todo. afterBoot = el móvil se acaba de encender. */
-    static synchronized void refresh(Context c, boolean afterBoot) {
+    /** Pone al día todo. afterBoot = el móvil se acaba de encender; clock = han cambiado el reloj. */
+    static synchronized void refresh(Context c, boolean afterBoot, boolean clock) {
         JSONObject st = Store.state(c);
         JSONArray items = items(st);
         long now = System.currentTimeMillis();
-        if (catchUp(c, items, now, afterBoot)) Store.saveState(c, st);
+        boolean changed = retime(st, items, now, clock);
+        if (catchUp(c, items, now, afterBoot) || changed) Store.saveState(c, st);
         Notifs.postActive(c, items);
         schedule(c, items);
         CronosWidget.update(c, items);

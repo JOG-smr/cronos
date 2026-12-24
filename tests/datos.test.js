@@ -18,10 +18,10 @@
 
   prueba('una copia correcta entra igual que salió', () => { const r = D.limpiar(normal(), true); igual(r.datos, normal()); igual(r.descartados, 0); });
   prueba('los datos propios conservan todo, también lo desconocido', () => {
-    const d = Object.assign(normal(), { v: T, updLatest: '2.2.6', updUrl: 'https://github.com/JOG-smr/cronos/releases/download/v2.2.6/cronos.apk', updChecked: T, askedNotif: true, futuro: { x: 1 } });
+    const d = Object.assign(normal(), { v: T, updLatest: '2.2.6', updUrl: 'https://github.com/JOG-smr/cronos/releases/download/v2.2.6/cronos.apk', updChecked: T, askedNotif: true, tz: 'Europe/Madrid', futuro: { x: 1 } });
     d.timers[0].nuevo = 'z'; igual(D.limpiar(d).datos, d); });
   prueba('una copia no trae nada desconocido ni del dispositivo', () => {
-    const d = Object.assign(normal(), { v: 9, updLatest: '99.0', updUrl: 'https://malo.example/x.apk', updChecked: 4e12, askedNotif: true, futuro: 1 }); d.cd[0].otro = 1;
+    const d = Object.assign(normal(), { v: 9, updLatest: '99.0', updUrl: 'https://malo.example/x.apk', updChecked: 4e12, askedNotif: true, tz: 'Asia/Tokyo', futuro: 1 }); d.cd[0].otro = 1;
     igual(D.limpiar(d, true).datos, normal()); });
   prueba('lo que no es una copia se rechaza', () => [null, 5, 'x', [], {}, { timers: 3 }].forEach(x => igual(D.limpiar(x, true), null)));
   prueba('listas falsas con HTML quedan vacías', () => {

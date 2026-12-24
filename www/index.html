@@ -406,14 +406,14 @@ function saveLS(){
 function ponerDatos(datos){
   const mio={};['updLatest','updUrl','updChecked','updHide','askedNotif','demoHide'].forEach(k=>{if(S[k]!==undefined)mio[k]=S[k]});
   S=Object.assign({timers:[],cd:[],seq:[],alarms:[],cities:[],excl:false,view:'today',tab:'c',v:0},datos,mio);
-  fix();setH24();alarmasAlDia();lastDeleted=null;$('#toast').hidden=true;commit();updateWake();
+  S.tz=localTZ=zonaAhora();fix();setH24();alarmasAlDia();lastDeleted=null;$('#toast').hidden=true;commit();updateWake();
 }
-/* en una copia antigua la «próxima vez» de las alarmas ya ha pasado */
+/* en una copia, la «próxima vez» de las alarmas puede haber pasado o ser de otra zona horaria */
 function alarmasAlDia(){
   const now=Date.now();
   S.alarms.forEach(a=>{if(!a.on)return;if(a.snz&&a.snz<=now)a.snz=null;
-    if(a.days&&a.days.length){if(!a.at||a.at<=now)a.at=nextAt(a,now)}
-    else if(!a.snz&&(!a.at||a.at<=now)){a.at=null;a.on=false}});
+    if(a.days&&a.days.length||a.at>now)a.at=nextAt(a,now);
+    if(!a.snz&&(!a.at||a.at<=now)){a.at=null;a.on=false}});
 }
 function setSync(t){$('#sync').textContent=t}
 async function remoteSave(){
@@ -1479,7 +1479,7 @@ async function setLock(on){
 document.addEventListener('pointerdown',()=>{if(S.lock&&lockItems().length)lockAudioOn()},{passive:true});
 setInterval(lockSync,1000);
 setInterval(()=>{checkCd();checkSeq();checkAl();tickCd();tickSeq();tick321();tickW()},250);
-setInterval(()=>{headSet();if(S.tab==='a'&&!editing&&!sheet)renderAl()},20000);
+setInterval(()=>{if(S.tz!==zonaAhora())revisaHora();else horaLocal();headSet();if(S.tab==='a'&&!editing&&!sheet)renderAl()},20000);
 /* ================= Alarmas ================= */
 let H24=true;try{const hc=new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions();H24=hc.hourCycle?/h2[34]/.test(hc.hourCycle):!hc.hour12}catch(e){}
 /* Formato de hora: el del dispositivo, salvo que se elija 24 h o 12 h en Ajustes */
@@ -1499,16 +1499,7 @@ function inTxt(ms){const m=Math.max(1,Math.ceil(ms/60000)),d=Math.floor(m/1440),
 function relDay(ts){const d=Math.round((dayStart(ts)-dayStart(Date.now()))/DAY),x=new Date(ts);
   return d===0?'Hoy':d===1?'Mañana':WDS3[x.getDay()]+', '+x.getDate()+' '+MON3[x.getMonth()]}
 /* próxima vez que suena a partir de «from» (null si ya no va a sonar) */
-function nextAt(a,from){
-  if(a.days&&a.days.length){
-    const d=new Date(from);d.setHours(a.h,a.m,0,0);
-    for(let i=0;i<22;i++){const t=d.getTime();if(t>from&&a.days.includes(d.getDay())&&t>(a.skip||0))return t;d.setDate(d.getDate()+1);d.setHours(a.h,a.m,0,0)}
-    return null;
-  }
-  if(a.date){const[y,mo,da]=a.date.split('-').map(Number);const t=new Date(y,mo-1,da,a.h,a.m,0,0).getTime();return t>from?t:null}
-  const d=new Date(from);d.setHours(a.h,a.m,0,0);if(d.getTime()<=from){d.setDate(d.getDate()+1);d.setHours(a.h,a.m,0,0)}
-  return d.getTime();
-}
+const nextAt=(a,from)=>CronosDatos.proxima(a,from);
 const effAt=a=>a.on?(a.snz||a.at||null):null;
 const canSnooze=a=>!!(a.sn&&a.sn.on)&&(!a.sn.max||(a.snoozeN||0)<a.sn.max);
 function arm(a){a.snz=null;a.snoozeN=0;if(a.on){a.at=nextAt(a,Date.now());if(!a.at)a.on=false}else a.at=null}
@@ -1661,14 +1652,16 @@ function ringAl(a){
 }
 $('#alSnooze').addEventListener('click',()=>{const a=findAl(ringingAl);if(a){snoozeAl(a,Date.now());commit();showInfo('Pospuesta hasta las '+hhmm(a.snz))}stopRing()});
 function checkAl(){
-  const now=Date.now();let changed=false,fire=null;
+  const now=Date.now();let changed=false,fire=null,otra=false;
   S.alarms.forEach(a=>{
     const e=effAt(a);if(!e||e>now)return;
     /* en la app de Android suena el servicio nativo: aquí solo se pone al día si se quedó atrás */
     if(NATIVE&&now-e<15*60000)return;
+    if(S.tz&&S.tz!==zonaAhora()){otra=true;return}
     fireAl(a,e);changed=true;if(!NATIVE&&now-e<60000)fire=a;
   });
   if(changed)commit();
+  if(otra)revisaHora();
   if(fire)ringAl(fire);
 }
 function setAllAl(on){S.alarms.forEach(a=>{a.on=on;a.skip=0;arm(a)});commit()}
@@ -1706,7 +1699,26 @@ const CITIES=[['Madrid','Europe/Madrid','España'],['Canarias','Atlantic/Canary'
   ['Rabat','Africa/Casablanca','Marruecos'],['Casablanca','Africa/Casablanca','Marruecos'],['Argel','Africa/Algiers','Argelia'],['El Cairo','Africa/Cairo','Egipto'],['Lagos','Africa/Lagos','Nigeria'],['Nairobi','Africa/Nairobi','Kenia'],['Johannesburgo','Africa/Johannesburg','Sudáfrica'],['Malabo','Africa/Malabo','Guinea Ecuatorial'],
   ['Dubái','Asia/Dubai','Emiratos Árabes Unidos'],['Riad','Asia/Riyadh','Arabia Saudí'],['Doha','Asia/Qatar','Catar'],['Teherán','Asia/Tehran','Irán'],['Jerusalén','Asia/Jerusalem','Israel'],['Karachi','Asia/Karachi','Pakistán'],['Nueva Delhi','Asia/Kolkata','India'],['Bombay','Asia/Kolkata','India'],['Katmandú','Asia/Kathmandu','Nepal'],['Daca','Asia/Dhaka','Bangladés'],['Bangkok','Asia/Bangkok','Tailandia'],['Hanói','Asia/Bangkok','Vietnam'],['Yakarta','Asia/Jakarta','Indonesia'],['Singapur','Asia/Singapore','Singapur'],['Kuala Lumpur','Asia/Kuala_Lumpur','Malasia'],['Manila','Asia/Manila','Filipinas'],['Hong Kong','Asia/Hong_Kong','China'],['Pekín','Asia/Shanghai','China'],['Shanghái','Asia/Shanghai','China'],['Taipéi','Asia/Taipei','Taiwán'],['Seúl','Asia/Seoul','Corea del Sur'],['Tokio','Asia/Tokyo','Japón'],
   ['Sídney','Australia/Sydney','Australia'],['Melbourne','Australia/Melbourne','Australia'],['Perth','Australia/Perth','Australia'],['Auckland','Pacific/Auckland','Nueva Zelanda'],['Reikiavik','Atlantic/Reykjavik','Islandia'],['UTC','UTC','Tiempo universal']];
-const localTZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return 'UTC'}})();
+function zonaAhora(){try{return new Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return 'UTC'}}
+let localTZ=zonaAhora();
+/* Un despertador va con la hora del reloj. Al cambiar de zona (S.tz es la zona en que se calcularon) o de hora,
+   se vuelve a calcular cuándo suena. Primero se aplica lo que haya pasado en las notificaciones. */
+let horaT=null;
+function horaLocal(){
+  clearTimeout(horaT);if(pulling){horaT=setTimeout(horaLocal,200);return}
+  const now=Date.now(),z=zonaAhora(),vieja=S.tz,mueve=!!vieja&&vieja!==z;let ch=vieja!==z;
+  localTZ=S.tz=z;
+  S.alarms.forEach(a=>{
+    if(mueve&&a.skip)a.skip=CronosDatos.mismaHora(a.skip,vieja);
+    if(!a.on||!a.at)return;
+    /* la que está a punto de sonar, o llega un poco tarde, se deja sonar */
+    if(a.at<=now&&(!mueve||now-a.at<10*60000))return;
+    if(!mueve&&!(a.days&&a.days.length))return;
+    const t=CronosDatos.reprogramar(a,now);if(t&&t!==a.at){a.at=t;ch=true}
+  });
+  if(ch)commit();
+}
+const revisaHora=()=>CN?pullActions().then(horaLocal):horaLocal();
 const DTF={};
 function tzOff(tz,ts){
   try{
@@ -1804,15 +1816,15 @@ async function doSync(){
       if(!e&&a.firedAt&&now-a.firedAt<15*60000){items.push({key:'a:'+a.id,kind:'a',id:a.id,name:a.name||'Alarma',color:a.color||AL_COLOR,running:false,done:true,end:0,h:a.h,m:a.m,days:[],
         label:hmTxt(a.h,a.m),sound:a.sound||'',vib:a.vib!==false,vol:a.vol??S.vol??100,cresc:a.cresc??!!S.cresc,snoozeOn:!!(a.sn&&a.sn.on),snoozeMin:(a.sn&&a.sn.min)||5,snoozeMax:a.sn?a.sn.max:3,snoozeN:a.snoozeN||0,snoozed:false});return}
       if(!e)return;
-      items.push({key:'a:'+a.id,kind:'a',id:a.id,name:a.name||'Alarma',color:a.color||AL_COLOR,running:true,end:e,h:a.h,m:a.m,days:a.days||[],skip:a.skip||0,
+      items.push({key:'a:'+a.id,kind:'a',id:a.id,name:a.name||'Alarma',color:a.color||AL_COLOR,running:true,end:e,h:a.h,m:a.m,days:a.days||[],date:a.date||'',skip:a.skip||0,firedAt:a.firedAt||0,
         label:hmTxt(a.h,a.m),sound:a.sound||'',vib:a.vib!==false,vol:a.vol??S.vol??100,cresc:a.cresc??!!S.cresc,snoozeOn:!!(a.sn&&a.sn.on),snoozeMin:(a.sn&&a.sn.min)||5,snoozeMax:a.sn?a.sn.max:3,snoozeN:a.snoozeN||0,snoozed:!!a.snz})});
-    await CN.sync({items,settings:nativeSettings(),t:now});
+    await CN.sync({items,settings:nativeSettings(),t:now,tz:S.tz||''});
   }catch(e){}
 }
 function stopAt(t,ts){if(!t.run)return;t.ses=t.ses||[];t.ses.push([t.run,Math.max(t.run,ts)]);t.run=null}
 /* acciones hechas desde las notificaciones o la pantalla de alarma */
-function applyAction(a){
-  const k=String(a.key||'').slice(0,1),id=String(a.key||'').slice(2),ts=+a.ts||Date.now(),act=a.act;
+function applyAction(x){
+  const k=String(x.key||'').slice(0,1),id=String(x.key||'').slice(2),ts=+x.ts||Date.now(),act=x.act;
   if(k==='c'){const t=find(id);if(!t)return false;
     if(act==='toggle'){if(t.run){stopAt(t,ts);t.np=true}else{if(S.excl)S.timers.forEach(o=>o!==t&&stopAt(o,ts));t.run=ts;t.np=false}}
     else if(act==='lap')lapAt(t,ts);
@@ -1827,7 +1839,7 @@ function applyAction(a){
     else if(act==='plus1'||act==='snooze'){if(t.done||act==='snooze'){t.done=null;t.left=null;t.end=ts+60000}else if(t.end)t.end+=60000;else t.left=(t.left??t.dur)+60000}
     return true}
   if(k==='a'){const a=findAl(id);if(!a)return false;
-    if(act==='fired'){const e=effAt(a);if(e&&e<=ts+5000)fireAl(a,ts)}
+    if(act==='fired'){const e=effAt(a),zona=S.tz&&Number.isFinite(x.off)&&x.off!==tzOff(S.tz,ts);/* sonó en otra zona: la hora guardada aquí aún era la antigua */if(e&&(e<=ts+5000||zona))fireAl(a,ts)}
     else if(act==='snooze')snoozeAl(a,ts);
     else if(act==='dismiss')dismissAl(a);
     return true}
@@ -1915,13 +1927,13 @@ if(NATIVE){
   document.documentElement.classList.add('native');
   try{CN.addListener('actions',()=>pullActions())}catch(e){}
   CN.getInfo().then(i=>{if(i&&i.version)appVer=i.version;if(i&&typeof i.is24==='boolean'&&i.is24!==sysH24){sysH24=i.is24;setH24();render();nativeSync()}checkUpdate(false)}).catch(()=>{});
-  pullActions().then(()=>nativeSync());
+  revisaHora().then(()=>nativeSync());
   if(!S.askedNotif){S.askedNotif=true;saveLS();CN.requestNotifications().catch(()=>{})}
 }else{
   fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(v=>{appVer=String(v.version)}).catch(()=>{});
-  showUpd();
+  showUpd();horaLocal();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NATIVE){pullActions();if($('#perms'))fillPerms()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisaHora();if(!document.hidden&&NATIVE){if($('#perms'))fillPerms()}});
 $('#aNote').textContent=NATIVE?'Las alarmas suenan aunque la app esté cerrada o el móvil se reinicie. Mantén pulsada una alarma para saltar la próxima o duplicarla.':'En la demo web la alarma solo suena con esta página abierta. En la app de Android suena siempre, aunque el móvil esté bloqueado.';
 render();qShow();
 if(cargaMal){if(cargaMal.ts){alarmasAlDia();commit()}openSheet('app',null,'danada')}

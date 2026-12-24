@@ -37,6 +37,9 @@ jobs:
       - name: Copiar la web a Android
         run: npx cap sync android
 
+      - name: Probar la lógica de la app
+        run: for t in tests/*.test.js; do echo "== $t"; node "$t" || exit 1; done
+
       - name: Leer la versión
         id: v
         run: |
@@ -56,6 +59,14 @@ jobs:
             echo "::warning::Faltan los secretos de firma: se compila una APK de prueba sin publicar."
             echo "signed=0" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Probar la lógica de Android
+        working-directory: android
+        env:
+          CRONOS_KEYSTORE_PASSWORD: ${{ secrets.CRONOS_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace
 
       - name: Compilar APK firmada
         if: steps.ks.outputs.signed == '1'

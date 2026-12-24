@@ -24,6 +24,8 @@ public class CronosWidget extends AppWidgetProvider {
     }
 
     static void update(Context c, JSONArray items) {
+        // Sin desbloquear aún no hay widgets (Android daría un error); se ponen al desbloquear.
+        if (!Store.unlocked(c)) return;
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         if (m == null) return;
         int[] ids = m.getAppWidgetIds(new ComponentName(c, CronosWidget.class));

@@ -107,6 +107,7 @@
   /* cosas de este dispositivo: no se aceptan de una copia */
   const PROPIOS = {
     v: v => num(v, 0, TS_MAX, 0),
+    tz: v => zona(v) ? v : undefined,
     updLatest: v => typeof v === 'string' && /^\d+(\.\d+){0,2}$/.test(v) ? v : '',
     updHide: v => typeof v === 'string' && /^\d+(\.\d+){0,2}$/.test(v) ? v : '',
     updUrl: v => urlOk(v) ? v : '',
@@ -159,6 +160,40 @@
     if (n > 0) { g.end += n * total; g.ri = (g.ri || 0) + n; }
   }
 
-  const api = { limpiar, urlOk, saltarCiclos, saltarRondas };
+  /* ---- Horario de los despertadores: misma regla que Horario.java; si cambia una, cambia la otra ---- */
+  /* próxima vez que suena después de «desde» (null si ya no va a sonar) */
+  function proxima(a, desde) {
+    if (a.days && a.days.length) {
+      const d = new Date(desde); d.setHours(a.h, a.m, 0, 0);
+      for (let i = 0; i < 22; i++) {
+        const t = d.getTime(); if (t > desde && a.days.includes(d.getDay()) && t > (a.skip || 0)) return t;
+        d.setDate(d.getDate() + 1); d.setHours(a.h, a.m, 0, 0);
+      }
+      return null;
+    }
+    if (a.date) { const t = conFecha(a); return t > desde ? t : null; }
+    const d = new Date(desde); d.setHours(a.h, a.m, 0, 0);
+    if (d.getTime() <= desde) { d.setDate(d.getDate() + 1); d.setHours(a.h, a.m, 0, 0); }
+    return d.getTime();
+  }
+  function conFecha(a) { const [y, mo, d] = a.date.split('-').map(Number); return new Date(y, mo - 1, d, a.h, a.m, 0, 0).getTime(); }
+  /* cuándo toca tras cambiar la zona o el reloj; con fecha concreta puede quedar en el pasado */
+  function reprogramar(a, ahora) {
+    if (a.days && a.days.length) {
+      const t = proxima(a, ahora);
+      return t && Math.abs(t - (a.firedAt || 0)) < 60000 ? proxima(a, t) : t;
+    }
+    return a.date ? conFecha(a) : proxima(a, ahora);
+  }
+  /* el mismo día y hora de reloj que «ts» tenía en la zona «tz», ahora en la zona del dispositivo */
+  function mismaHora(ts, tz) {
+    try {
+      const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(new Date(ts)).forEach(x => { p[x.type] = +x.value; });
+      return new Date(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second).getTime();
+    } catch (e) { return ts; }
+  }
+
+  const api = { limpiar, urlOk, saltarCiclos, saltarRondas, proxima, reprogramar, mismaHora };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.CronosDatos = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -38,6 +38,10 @@ final class Sound {
     static MediaPlayer play(Context c, String uri, boolean loop) {
         MediaPlayer mp = tryPlay(c, uri != null && uri.length() > 0 ? Uri.parse(uri) : null, loop);
         if (mp == null) mp = tryPlay(c, defaultUri(c), loop);
+        // Recién encendido y sin desbloquear, el tono elegido puede no estar disponible: se prueba la copia
+        // que guarda Android del tono de alarma y, si tampoco, un sonido que va dentro de la app.
+        if (mp == null) mp = tryPlay(c, Settings.System.DEFAULT_ALARM_ALERT_URI, loop);
+        if (mp == null) mp = tryPlay(c, Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.alarma_reserva), loop);
         return mp;
     }
 
