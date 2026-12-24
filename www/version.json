@@ -1,8 +1,9 @@
 {
-  "version": "2.2.6",
+  "version": "2.2.7",
   "fecha": "2026-12-24",
   "novedades": [
-    "Aviso en pantalla al añadir, duplicar, eliminar o recuperar cualquier elemento, y lo nuevo se resalta",
-    "Notificaciones con un icono distinto para cronómetros, temporizadores, secuencias y alarmas"
+    "Restaurar una copia es más seguro: se revisa todo antes de aceptarlo y se puede deshacer durante 30 días",
+    "Copia automática diaria: si los datos se dañan, se recuperan solos y el original se conserva",
+    "Aviso si no queda espacio para guardar"
   ]
 }

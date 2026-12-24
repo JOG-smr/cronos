@@ -1,7 +1,7 @@
 // Cambia VERSION cada vez que actualices los archivos para que los móviles descarguen la nueva versión.
-const VERSION = 'cronos-2.2.6';
+const VERSION = 'cronos-2.2.7';
 const FILES = [
-  './', 'index.html', 'capacitor.js', 'manifest.json', 'version.json',
+  './', 'index.html', 'capacitor.js', 'datos.js', 'manifest.json', 'version.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/archivo-latin-400-normal.woff2', 'fonts/archivo-latin-600-normal.woff2', 'fonts/archivo-latin-800-normal.woff2'
 ];

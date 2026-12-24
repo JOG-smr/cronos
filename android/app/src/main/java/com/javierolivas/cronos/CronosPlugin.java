@@ -295,9 +295,22 @@ public class CronosPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Solo se abren las descargas del repositorio de Cronos, siempre por https. */
+    static boolean allowedUrl(String url) {
+        if (url == null || url.indexOf('\\') >= 0) return false;
+        Uri u = Uri.parse(url);
+        String path = u.getPath();
+        return "https".equals(u.getScheme()) && "github.com".equals(u.getAuthority())
+                && path != null && path.startsWith("/JOG-smr/cronos/releases/") && !path.contains("..");
+    }
+
     @PluginMethod
     public void openUrl(PluginCall call) {
         String url = call.getString("url", "");
+        if (!allowedUrl(url)) {
+            call.reject("Enlace no permitido");
+            return;
+        }
         try {
             getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             call.resolve();

@@ -355,6 +355,7 @@ button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var
 <div class="flash" id="flash" role="status" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="undo" type="button">Deshacer</button></div>
 <script src="capacitor.js"></script>
+<script src="datos.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -363,13 +364,57 @@ const CN=NATIVE&&window.capacitorExports?capacitorExports.registerPlugin('Cronos
 const COLORS=['#e8402a','#2f6fe4','#1f9d6b','#d99a00','#8a4fd8','#d43f8d','#0e8fa8','#5b6470'];
 const PRESETS=['Sentado','Trabajo','Estudio','Ejercicio','Móvil','Leer'];
 const LS='cronos-v1';
+/* otras copias en este dispositivo: la última buena (diaria), la de antes de restaurar y los datos que no se pudieron leer */
+const LS_BUENA='cronos-v1-anterior',LS_ANTES='cronos-v1-antes',LS_MAL='cronos-v1-danada';
 let S={timers:[],cd:[],seq:[],alarms:[],cities:[],excl:false,view:'today',tab:'c',v:0};
 let lastDeleted=null,toastT=null,docRef=null,writing=false,dirty=false,editing=null,sheet=null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-try{const t=localStorage.getItem(LS);if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
+const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+/* las copias se guardan como «fecha + salto de línea + datos» */
+function copiaLS(k){const s=lsGet(k),i=s?s.indexOf('\n'):-1;return i>0?{ts:+s.slice(0,i)||0,raw:s.slice(i+1)}:null}
+function leerEstado(raw,copia){try{return CronosDatos.limpiar(JSON.parse(raw),copia)}catch(e){return null}}
+/* cada día se aparta una copia de los datos que se han leído bien */
+function respaldo(raw){const c=copiaLS(LS_BUENA);if(raw&&(!c||Math.abs(Date.now()-c.ts)>864e5))lsSet(LS_BUENA,Date.now()+'\n'+raw)}
+let cargaMal=null;
+{
+  const raw=lsGet(LS);
+  if(raw){
+    let r=leerEstado(raw);
+    if(!r||r.descartados){
+      /* nunca se pierde el original: se aparta tal cual antes de que la app vuelva a guardar */
+      lsSet(LS_MAL,Date.now()+'\n'+raw);
+      cargaMal={parte:r?r.descartados:0,ts:0};
+      if(!r){const c=copiaLS(LS_BUENA);r=c&&leerEstado(c.raw);if(r)cargaMal.ts=c.ts}
+    }else respaldo(raw);
+    if(r)S=Object.assign(S,r.datos);
+  }
+  const an=copiaLS(LS_ANTES);if(an&&Date.now()-an.ts>30*864e5)lsDel(LS_ANTES);
+}
 const fix=()=>{if(S.snd===undefined){const a=S.alert||'both';S.snd=a!=='vib';S.vib=a!=='snd'}S.keep=!!S.keep;if(!Array.isArray(S.cd))S.cd=[];if(!Array.isArray(S.seq))S.seq=[];if(!Array.isArray(S.alarms))S.alarms=[];if(!Array.isArray(S.cities))S.cities=[]};fix();
-function saveLS(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+let avisoLleno=0;
+function saveLS(){
+  const t=JSON.stringify(S);if(lsSet(LS,t))return true;
+  /* sin espacio: primero se sacrifica la copia diaria */
+  lsDel(LS_BUENA);if(lsSet(LS,t))return true;
+  if(Date.now()-avisoLleno>60000){avisoLleno=Date.now();setTimeout(()=>showInfo('No se pudo guardar: no queda espacio. Guarda una copia de seguridad.'),0)}
+  return false;
+}
+/* Sustituye todos los datos por los de una copia ya comprobada. Lo propio de este dispositivo no cambia. */
+function ponerDatos(datos){
+  const mio={};['updLatest','updUrl','updChecked','updHide','askedNotif','demoHide'].forEach(k=>{if(S[k]!==undefined)mio[k]=S[k]});
+  S=Object.assign({timers:[],cd:[],seq:[],alarms:[],cities:[],excl:false,view:'today',tab:'c',v:0},datos,mio);
+  fix();setH24();alarmasAlDia();lastDeleted=null;$('#toast').hidden=true;commit();updateWake();
+}
+/* en una copia antigua la «próxima vez» de las alarmas ya ha pasado */
+function alarmasAlDia(){
+  const now=Date.now();
+  S.alarms.forEach(a=>{if(!a.on)return;if(a.snz&&a.snz<=now)a.snz=null;
+    if(a.days&&a.days.length){if(!a.at||a.at<=now)a.at=nextAt(a,now)}
+    else if(!a.snz&&(!a.at||a.at<=now)){a.at=null;a.on=false}});
+}
 function setSync(t){$('#sync').textContent=t}
 async function remoteSave(){
   if(!docRef)return;
@@ -667,7 +712,7 @@ function renderSheet(){
     h='<h3>Añadir ciudad</h3><input class="f" id="wq" type="search" placeholder="Ciudad, país o zona horaria" autocomplete="off" aria-label="Buscar ciudad"><div class="srch" id="wres"></div><div class="row"><button class="btn" data-do="close">Cerrar</button></div>';
   }else if(v==='main'){
     h=head+
-      (k==='g'?'<button class="opt" data-do="v:rename">Cambiar nombre</button><button class="opt" data-do="edit">Editar secuencia <small>'+t.steps.length+' pasos · '+(t.rounds?t.rounds+' veces':'siempre')+'</small></button>'
+      (k==='g'?'<button class="opt" data-do="v:rename">Cambiar nombre</button><button class="opt" data-do="edit">Editar secuencia <small>'+t.steps.length+' pasos · '+(t.rounds?esc(t.rounds)+' veces':'siempre')+'</small></button>'
         +(t.end||t.left!=null?'<button class="opt" data-do="skip">Saltar al siguiente paso</button>':'')
        :'<button class="opt" data-do="v:rename">Cambiar nombre</button>')+
       (c?'<button class="opt" data-do="v:history">Historial <small>sesiones</small></button>':'')+
@@ -724,9 +769,9 @@ function renderSheet(){
       '<h4>Sonido de la alarma</h4>'+(NATIVE
         ?'<div class="cur">'+esc(S.soundName||'Predeterminado del móvil')+'</div><div class="row"><button class="btn" data-do="pick:ringtone">Tono del móvil</button><button class="btn" data-do="pick:file">Archivo de audio</button></div>'+(S.sound?'<button class="opt" data-do="sdefault">Usar el predeterminado</button>':'')
         :'<p>En la app de Android puedes elegir cualquier tono del móvil o un archivo de audio tuyo.</p>')+
-      '<div class="rng"><label for="stVol">Volumen</label><output id="oVol">'+(S.vol??100)+' %</output><input type="range" id="stVol" min="10" max="100" step="5" value="'+(S.vol??100)+'"></div>'+
+      '<div class="rng"><label for="stVol">Volumen</label><output id="oVol">'+esc(S.vol??100)+' %</output><input type="range" id="stVol" min="10" max="100" step="5" value="'+esc(S.vol??100)+'"></div>'+
       '<label class="sw"><input type="checkbox" id="stCresc"'+(S.cresc?' checked':'')+'> Subir el volumen poco a poco</label>'+
-      '<div class="rng"><label for="stVib">Intensidad de la vibración</label><output id="oVib">'+(S.vibPct??80)+' %</output><input type="range" id="stVib" min="5" max="100" step="5" value="'+(S.vibPct??80)+'"></div>'+
+      '<div class="rng"><label for="stVib">Intensidad de la vibración</label><output id="oVib">'+esc(S.vibPct??80)+' %</output><input type="range" id="stVib" min="5" max="100" step="5" value="'+esc(S.vibPct??80)+'"></div>'+
       '<label class="lbl">La alarma suena durante<select class="f" id="stRing">'+[1,2,3,5,10].map(m=>'<option value="'+m+'"'+((S.ringMin||1)===m?' selected':'')+'>'+m+' min</option>').join('')+'</select></label>'+
       '<label class="sw"><input type="checkbox" id="stB321"'+(S.b321?' checked':'')+'> Pitidos 3-2-1 antes de que acabe (con la app abierta)</label>'+
       (NATIVE?'<h4>Permisos para que todo funcione</h4><div id="perms"><p>Comprobando…</p></div>':'<p class="note">La intensidad de la vibración y el volumen se aplican en la app de Android.</p>')+
@@ -762,13 +807,27 @@ function renderSheet(){
       '<button class="opt" data-do="addStep">+ Añadir paso</button>'+
       '<div class="sep"></div><p style="margin:6px 0">Repetir la secuencia</p>'+
       '<div class="seg" style="margin-bottom:8px"><button data-do="rmode:n" aria-pressed="'+(d.rounds!==0)+'">Nº de veces</button><button data-do="rmode:inf" aria-pressed="'+(d.rounds===0)+'">Siempre</button></div>'+
-      (d.rounds!==0?'<label class="lbl">Veces<input class="f" type="number" id="gRounds" min="1" inputmode="numeric" value="'+d.rounds+'"></label>'
+      (d.rounds!==0?'<label class="lbl">Veces<input class="f" type="number" id="gRounds" min="1" inputmode="numeric" value="'+esc(d.rounds)+'"></label>'
         :'<p>Se repite hasta que la pares tú.</p>')+
       '<div class="row"><button class="btn" data-do="'+(t?'v:main':'close')+'">Cancelar</button><button class="btn dark" data-do="saveSeq">Guardar</button></div>';
   }else if(v==='import'){
-    const d=sheet.draft;
-    h='<h3>Restaurar copia</h3><p>Se cambiarán tus datos actuales por los de la copia: '+d.timers.length+' cronómetros, '+((d.cd||[]).length)+' temporizadores y '+((d.seq||[]).length)+' secuencias.</p>'+
-      '<div class="row"><button class="btn" data-do="close">Cancelar</button><button class="btn dark" data-do="doImport">Restaurar</button></div>';
+    const {datos:d,descartados:n,sinSitio}=sheet.draft;
+    h='<h3>Restaurar copia</h3><p>Se cambiarán tus datos actuales por los de la copia: '+cuenta(d)+'.</p>'+
+      (n?'<p><b>'+(n===1?'Un elemento está dañado y no se restaurará.':n+' elementos están dañados y no se restaurarán.')+'</b></p>':'')+
+      (sinSitio?'<p><b>No queda espacio para apartar tus datos actuales, así que no podrás deshacerlo.</b> Puedes cancelar y guardar antes una copia de seguridad.</p>'
+        :'<p>Tus datos de ahora se apartan 30 días. Para recuperarlos: menú ⋮, «Deshacer la restauración».</p>')+
+      '<div class="row"><button class="btn" data-do="close">Cancelar</button><button class="btn dark" data-do="doImport">'+(sinSitio?'Restaurar igualmente':'Restaurar')+'</button></div>';
+  }else if(v==='unimport'){
+    const c=copiaLS(LS_ANTES),r=c&&leerEstado(c.raw);
+    h=r?'<h3>Deshacer la restauración</h3><p>Volverás a los datos que tenías el '+esc(new Date(c.ts).toLocaleDateString('es-ES',{day:'numeric',month:'long'}))+' a las '+esc(hhmm(c.ts))+': '+cuenta(r.datos)+'. Lo que hay ahora se aparta, por si quieres volver.</p>'+
+      '<div class="row"><button class="btn" data-do="close">Cancelar</button><button class="btn dark" data-do="doUnimport">Volver a esos datos</button></div>'
+      :'<h3>No se pudo leer</h3><p>Los datos apartados ya no están disponibles.</p><div class="row"><button class="btn dark" data-do="close">Vale</button></div>';
+  }else if(v==='danada'){
+    const c=cargaMal||{};
+    h='<h3>Había datos dañados</h3><p>'+(c.parte?(c.parte===1?'Un elemento no se podía leer y se ha quitado':c.parte+' elementos no se podían leer y se han quitado')+'. El resto está como lo dejaste.'
+        :c.ts?'Tus datos no se podían leer. Se ha recuperado la copia automática del '+esc(new Date(c.ts).toLocaleDateString('es-ES',{day:'numeric',month:'long'}))+' a las '+esc(hhmm(c.ts))+': puede faltar lo último que hiciste.'
+        :'Tus datos no se podían leer y no hay una copia automática, así que la app empieza vacía. Si tienes una copia de seguridad, puedes restaurarla desde el menú ⋮.')+
+      '</p><p>El original se conserva: puedes guardarlo en un archivo.</p><div class="row"><button class="btn" data-do="saveBad">Guardar el original</button><button class="btn dark" data-do="close">Entendido</button></div>';
   }else if(v==='importErr'){
     h='<h3>No se pudo leer</h3><p>Ese archivo no es una copia de seguridad de esta app.</p><div class="row"><button class="btn dark" data-do="close">Vale</button></div>';
   }else if(v==='reset'){
@@ -803,7 +862,18 @@ function onSheetClick(e){
   if(d==='perm'){if(CN)(arg==='notif'?CN.requestNotifications().then(()=>CN.openSettings({what:'notifications'})):CN.openSettings({what:arg})).catch(()=>{});return}
   if(d==='export'){closeSheet();exportData();return}
   if(d==='import'){closeSheet();$('#impFile').click();return}
-  if(d==='doImport'){const nd=sheet.draft;S=Object.assign({timers:[],cd:[],seq:[]},nd);fix();closeSheet();commit();return}
+  if(d==='doImport'){
+    const dr=sheet.draft;
+    if(!dr.sinSitio&&!apartar()){dr.sinSitio=true;return renderSheet()}
+    closeSheet();ponerDatos(dr.datos);showInfo('Copia restaurada'+(dr.sinSitio?'':'. Se puede deshacer en el menú ⋮'));return;
+  }
+  if(d==='unimport'){closeSheet();openSheet('app',null,'unimport');return}
+  if(d==='doUnimport'){
+    const c=copiaLS(LS_ANTES),r=c&&leerEstado(c.raw);closeSheet();
+    if(r){if(!apartar())lsDel(LS_ANTES);ponerDatos(r.datos);showInfo('Has vuelto a los datos anteriores')}
+    return;
+  }
+  if(d==='saveBad'){const c=copiaLS(LS_MAL);closeSheet();if(c)saveText('cronos-datos-danados.json','application/json',c.raw);return}
   if(d==='close')return closeSheet();
   if(d==='v'){sheet.view=arg;return renderSheet()}
   /* editor de secuencias */
@@ -972,7 +1042,7 @@ function checkCd(){
   S.cd.forEach(t=>{
     if(!t.end||t.end>now)return;
     const late=now-t.end;changed=true;
-    if(t.rep){t.done=null;let e=t.end;while(e<=now){e+=t.dur;logDone('t',t)}t.end=e}
+    if(t.rep){t.done=null;CronosDatos.saltarCiclos(t,now);let e=t.end;while(e<=now){e+=t.dur;logDone('t',t)}t.end=e}
     else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}
     if(late<(NATIVE?5000:60000))fired=t;
   });
@@ -1101,6 +1171,7 @@ function checkSeq(){
   const now=Date.now();let changed=false,stepEv=null,fin=null;
   /* si han vencido varios pasos a la vez (p. ej. al volver a la app) solo se avisa una vez */
   S.seq.forEach(g=>{
+    CronosDatos.saltarRondas(g,now);
     while(g.end&&g.end<=now){const late=now-g.end;const r=advance(g);changed=true;if(r==='done')logDone('g',g);if(late<(NATIVE?5000:60000)){if(r==='done'){fin=g;stepEv=null}else if(fin!==g)stepEv=g}}
   });
   if(changed){commit();updateWake();syncNow()}
@@ -1149,7 +1220,7 @@ $('#appMenu').addEventListener('click',e=>{
   m.innerHTML=(S.tab==='a'&&S.alarms.length?(S.alarms.some(a=>a.on)?'<button class="opt" data-do="alloff">Desactivar todas las alarmas</button>':'<button class="opt" data-do="allon">Activar todas las alarmas</button>')+'<div class="sep"></div>':'')+
     '<button class="opt" data-do="stats">Estadísticas</button><button class="opt" data-do="settings">Ajustes</button>'+
     '<button class="opt" data-do="cs">Centésimas en el cronómetro <small>'+(S.cs?'Sí':'No')+'</small></button><div class="sep"></div>'+
-    '<button class="opt" data-do="export">Guardar copia de seguridad</button><button class="opt" data-do="import">Restaurar copia</button><button class="opt" data-do="csv">Exportar sesiones (CSV)</button>'+
+    '<button class="opt" data-do="export">Guardar copia de seguridad</button><button class="opt" data-do="import">Restaurar copia</button>'+(lsGet(LS_ANTES)?'<button class="opt" data-do="unimport">Deshacer la restauración</button>':'')+(lsGet(LS_MAL)?'<button class="opt" data-do="saveBad">Guardar los datos dañados</button>':'')+'<button class="opt" data-do="csv">Exportar sesiones (CSV)</button>'+
     (NATIVE?'':'<div class="sep"></div><button class="opt" data-do="lock">Pantalla de bloqueo <small>'+(S.lock?'Activada':'Desactivada')+'</small></button><button class="opt" data-do="getapp">Descargar la app de Android</button>')+
     '<div class="sep"></div>'+(NATIVE?'<button class="opt" data-do="upd">Buscar actualizaciones</button>':'')+'<div class="hd" style="padding:6px 10px">Cronos · versión '+esc(appVer)+'</div>';
   $('#ov').hidden=true;$('#ctxbg').hidden=false;m.hidden=false;placeMenu();
@@ -1162,9 +1233,15 @@ async function copyLaps(t){
 function exportData(){saveText('cronos-copia-'+new Date().toISOString().slice(0,10)+'.json','application/json',JSON.stringify(S,null,1))}
 $('#impFile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.timers))throw 0;openSheet('app',null,'import',d)}
-  catch(err){openSheet('app',null,'importErr')}
+  let r=null;try{if(f.size<=2e7)r=leerEstado(await f.text(),true)}catch(err){}
+  openSheet('app',null,r?'import':'importErr',r);
 });
+function cuenta(d){
+  const n=(k,uno,mas)=>d[k].length+' '+(d[k].length===1?uno:mas);
+  return [n('timers','cronómetro','cronómetros'),n('cd','temporizador','temporizadores'),n('seq','secuencia','secuencias'),n('alarms','alarma','alarmas')].join(', ')+' y '+n('cities','ciudad','ciudades');
+}
+/* aparta los datos actuales antes de sustituirlos; si no caben, prueba sin la copia diaria */
+function apartar(){const t=Date.now()+'\n'+JSON.stringify(S);if(lsSet(LS_ANTES,t))return true;lsDel(LS_BUENA);return lsSet(LS_ANTES,t)}
 const DAY=864e5;
 const dayStart=ts=>{const d=new Date(ts);d.setHours(0,0,0,0);return d.getTime()};
 const addDays=(ts,n)=>{const d=new Date(ts);d.setDate(d.getDate()+n);return d.getTime()};
@@ -1536,7 +1613,7 @@ function alEditHTML(t){
     '<label class="lbl">Fecha concreta (si no se repite)<input class="f" type="date" id="aDate" value="'+esc(d.date)+'"></label>'+
     '<label class="lbl">Nombre<input class="f" id="aName" maxlength="40" placeholder="p. ej. Gimnasio" value="'+esc(d.name)+'"></label>'+
     (NATIVE?'<button class="opt" data-do="asnd">Sonido <small id="aSndN">'+esc(d.soundName||S.soundName||'Predeterminado')+'</small></button>':'')+
-    '<div class="rng"><label for="aVol">Volumen</label><output id="oAVol">'+d.vol+' %</output><input type="range" id="aVol" min="10" max="100" step="5" value="'+d.vol+'"></div>'+
+    '<div class="rng"><label for="aVol">Volumen</label><output id="oAVol">'+esc(d.vol)+' %</output><input type="range" id="aVol" min="10" max="100" step="5" value="'+esc(d.vol)+'"></div>'+
     '<label class="sw"><input type="checkbox" id="aCr"'+(d.cresc?' checked':'')+'> Subir el volumen poco a poco</label>'+
     '<label class="sw"><input type="checkbox" id="aVib"'+(d.vib?' checked':'')+'> Vibrar</label>'+
     '<label class="sw"><input type="checkbox" id="aSn"'+(d.sn.on?' checked':'')+'> Posponer</label>'+
@@ -1743,7 +1820,7 @@ function applyAction(a){
     return true}
   if(k==='t'){const t=findCd(id);if(!t)return false;
     const due=!!(t.end&&t.end<=ts);
-    if(due){if(t.rep){let e=t.end;while(e<=ts){e+=t.dur;logDone('t',t)}t.end=e}else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}}
+    if(due){if(t.rep){CronosDatos.saltarCiclos(t,ts);let e=t.end;while(e<=ts){e+=t.dur;logDone('t',t)}t.end=e}else{t.done=t.end;t.end=null;t.left=null;logDone('t',t)}}
     /* el nativo acaba de hacer sonar este temporizador: con la app a la vista se enseña el aviso (el sonido ya lo da el nativo) */
     if(act==='fired'){if(due&&!document.hidden&&Date.now()-ts<60000)ring(t);return true}
     if(act==='toggle'){if(t.done){t.done=null;t.end=ts+t.dur;t.left=null}else if(t.end){t.left=Math.max(1000,t.end-ts);t.end=null}else{t.end=ts+(t.left??t.dur);t.left=null}}
@@ -1755,7 +1832,7 @@ function applyAction(a){
     else if(act==='dismiss')dismissAl(a);
     return true}
   if(k==='g'){const g=findSeq(id);if(!g)return false;
-    let ev=null;
+    let ev=null;CronosDatos.saltarRondas(g,ts);
     while(g.end&&g.end<=ts){ev=advance(g);if(ev==='done')logDone('g',g)}
     if(act==='fired'){if(ev&&!document.hidden&&Date.now()-ts<60000){if(ev==='done')ring(g,'Secuencia completada'+(g.rounds>1?' ('+g.rounds+' rondas)':''));else stepAlert(g,true)}return true}
     if(act==='toggle'){if(g.done){g.done=null;g.si=0;g.ri=0;g.end=ts+g.steps[0].dur;g.left=null}else if(g.end){g.left=Math.max(1000,g.end-ts);g.end=null}else{g.end=ts+(g.left??g.steps[g.si||0].dur);g.left=null}}
@@ -1780,7 +1857,7 @@ async function checkUpdate(force){
     if(!r.ok)throw 0;
     const j=await r.json(),v=String(j.tag_name||'').replace(/^v/i,'');
     const a=(j.assets||[]).find(x=>x.name==='cronos.apk')||(j.assets||[]).find(x=>/\.apk$/i.test(x.name));
-    S.updLatest=v;S.updUrl=a?a.browser_download_url:APK_URL;S.updChecked=Date.now();saveLS();
+    S.updLatest=v;S.updUrl=a&&CronosDatos.urlOk(a.browser_download_url)?a.browser_download_url:APK_URL;S.updChecked=Date.now();saveLS();
     showUpd();
     if(force)showInfo(verCmp(v,appVer)>0?'Hay una versión nueva: '+v:'Tienes la última versión ('+appVer+')');
   }catch(e){if(force)showInfo('No se pudo comprobar. Revisa tu conexión.')}
@@ -1797,7 +1874,7 @@ function showUpd(){
 }
 $('#upd').addEventListener('click',e=>{
   const b=e.target.closest('[data-up]');if(!b)return;
-  if(b.dataset.up==='dl'){CN&&CN.openUrl({url:S.updUrl||APK_URL})}
+  if(b.dataset.up==='dl'){CN&&CN.openUrl({url:CronosDatos.urlOk(S.updUrl)?S.updUrl:APK_URL})}
   else if(b.dataset.up==='hide'){S.updHide=S.updLatest;saveLS();showUpd()}
   else if(b.dataset.up==='demo'){S.demoHide=true;saveLS();showUpd()}
 });
@@ -1847,6 +1924,8 @@ if(NATIVE){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NATIVE){pullActions();if($('#perms'))fillPerms()}});
 $('#aNote').textContent=NATIVE?'Las alarmas suenan aunque la app esté cerrada o el móvil se reinicie. Mantén pulsada una alarma para saltar la próxima o duplicarla.':'En la demo web la alarma solo suena con esta página abierta. En la app de Android suena siempre, aunque el móvil esté bloqueado.';
 render();qShow();
+if(cargaMal){if(cargaMal.ts){alarmasAlDia();commit()}openSheet('app',null,'danada')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)respaldo(lsGet(LS))});
 
 (async()=>{
   try{
@@ -1859,7 +1938,7 @@ render();qShow();
     const onData=snap=>{
       clearTimeout(wait);docRef=ref;
       const data=snap&&typeof snap.data==='function'?snap.data():snap;
-      if(data&&data.timers&&(data.v||0)>(S.v||0)){S=Object.assign(S,data);fix();saveLS();render();setSync('Sincronizado entre tus dispositivos')}
+      if(data&&data.timers&&(data.v||0)>(S.v||0)){const r=CronosDatos.limpiar(data);if(r)S=Object.assign(S,r.datos);fix();saveLS();render();setSync('Sincronizado entre tus dispositivos')}
       else if((S.timers.length||S.cd.length||S.alarms.length)&&(!data||!data.timers||(data.v||0)<(S.v||0)))remoteSave();
       else setSync('Sincronizado entre tus dispositivos');
     };
